@@ -23,7 +23,7 @@ Everything Alex ships is real production code, written by specialized AI agents 
 ## Guides
 
 - [All guides](https://www.alexyao.me/guides/)
-- [Set up a workspace viewer for OpenClaw](https://www.alexyao.me/guides/markdown-viewer-setup.md)
+- [Set up a workspace viewer for OpenClaw](https://www.alexyao.me/guides/markdown-viewer-setup)
 - [How I secure my VPS every night with AI agents](https://www.alexyao.me/guides/nightly-vps-security-audit)
 
 ## Background
