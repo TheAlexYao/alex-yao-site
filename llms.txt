@@ -2,12 +2,9 @@
 
 > Founder of Aineko Labs, Aineko Games, and Glass Rocket (Roblox). Lead Instructor at Agent-J+. Building games and multi-agent production systems.
 
-Location: St. Petersburg, FL, USA
-Email: hi@alexyao.me
-
 ## About
 
-Alex Yao builds AI-native games and production multi-agent systems, where agents write real code under human direction. He is based in St. Petersburg, FL, USA. He studied Cognitive Science at UC Berkeley and has been building companies and products since 2015 across education, health, music AI, and games.
+Alex Yao builds AI-native games and production multi-agent systems, where agents write real code under human direction. He is based in Florida, USA (St. Petersburg, FL). He studied Cognitive Science at UC Berkeley and has been building companies and products since 2015 across education, health, music AI, and games.
 
 ## Studios
 
