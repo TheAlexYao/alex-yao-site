@@ -6,7 +6,6 @@ kind: guide
 section: guides
 tags: [agents, security]
 diagram: security
-ogImage: /guides/nightly-vps-security-audit-og.png
 ---
 
 I run AI agents on a VPS 24/7. They manage my workflows, process data, and talk to me over Telegram. That VPS is always on, always connected, and always a target.

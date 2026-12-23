@@ -1,0 +1,25 @@
+# alexyao.me email list: Cloudflare Worker + D1 + Resend.
+# Secrets (set with `wrangler secret put`, never in this file):
+#   RESEND_API_KEY    Resend API key with sending access for alexyao.me
+#   LIST_ADMIN_TOKEN  long random string for the /admin API and scripts/list-cli.mjs
+
+name = "alexyao-list"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+account_id = "c8695a011ea42dcb66346001a038cf5b"
+workers_dev = false
+
+routes = [{ pattern = "list.ainekolabs.com", custom_domain = true }]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "alexyao_list"
+database_id = "PLACEHOLDER_D1_ID"
+migrations_dir = "migrations"
+
+[vars]
+ALLOWED_ORIGINS = "https://www.alexyao.me,https://alexyao.me,http://localhost:4321,http://127.0.0.1:4321"
+SITE_URL = "https://www.alexyao.me"
+PUBLIC_BASE_URL = "https://list.ainekolabs.com"
+FROM_EMAIL = "Alex Yao <notes@alexyao.me>"
+REPLY_TO = "hi@alexyao.me"

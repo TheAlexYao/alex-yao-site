@@ -4,6 +4,7 @@ import Masthead from '../components/Masthead.astro';
 import NowShipping from '../components/NowShipping.astro';
 import Feed from '../components/Feed.astro';
 import Footer from '../components/Footer.astro';
+import SubscribeBox from '../components/SubscribeBox.astro';
 import { BIO_SHORT, EMAIL, SITE, SOCIAL, STUDIOS } from '../lib/site';
 import { loadWriting } from '../lib/writing';
 
@@ -50,6 +51,9 @@ const website = {
     <NowShipping />
     <div id="guides">
       <Feed entries={entries} label="All writing" />
+    </div>
+    <div class="home-subscribe">
+      <SubscribeBox source="home" />
     </div>
   </main>
   <Footer />

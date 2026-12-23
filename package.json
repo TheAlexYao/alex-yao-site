@@ -6,7 +6,12 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "astro check"
+    "check": "astro check",
+    "test:worker": "cd worker && bun test",
+    "list:stats": "bun scripts/list-cli.mjs stats",
+    "list:draft": "bun scripts/list-cli.mjs draft",
+    "list:send": "bun scripts/list-cli.mjs send",
+    "og": "node scripts/generate-og.mjs"
   },
   "dependencies": {
     "astro": "^7",

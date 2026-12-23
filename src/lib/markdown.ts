@@ -1,6 +1,7 @@
 // Plain-text versions of the site for AI assistants and CLI readers (linked from /llms.txt).
 import { BIO_SHORT, EMAIL, NOW_SHIPPING, SITE, SOCIAL, STUDIOS } from './site';
 import { KIND_LABEL, formatLongDate, isoDay, mdPathFor, readingTime, tagLabel, urlFor, type Entry } from './writing';
+import { kitMdPath, kitStatusLabel, kitUrl, type Kit } from './kits';
 
 // Agent setup instructions published at /guides/<slug>.md before the redesign.
 // Agents are told to "Follow the setup instructions at .../<slug>.md", so those
@@ -61,6 +62,32 @@ export function entryMarkdown(entry: Entry): string {
   ].join('\n');
 }
 
+/** The Markdown companion served at /kits/<slug>.md. */
+export function kitMarkdown(kit: Kit, related?: Entry): string {
+  const { title, tagline, description, status, checkoutUrl, includes } = kit.data;
+  const lines = [
+    `# ${title}`,
+    '',
+    `> ${tagline}`,
+    '',
+    `- Author: Alex Yao`,
+    `- Status: ${kitStatusLabel(kit)}`,
+    `- Web page: ${kitUrl(kit)}`,
+    ...(status === 'live' && checkoutUrl ? [`- Checkout: ${checkoutUrl}`] : []),
+    ...(status === 'waitlist' ? [`- Waitlist: sign up on the web page to get one email when it goes live`] : []),
+    ...(related ? [`- Related writing: [${related.data.title}](${related.data.externalUrl ?? `${SITE}${mdPathFor(related)}`})`] : []),
+    '',
+    description,
+    '',
+    "## What's inside",
+    '',
+    ...includes.map((item) => `- ${item}`),
+    '',
+    demoteHeadings((kit.body ?? '').trim()),
+  ];
+  return `${lines.join('\n').trimEnd()}\n`;
+}
+
 export function aboutMarkdown(): string {
   const lines = [
     '# About Alex Yao',
@@ -107,7 +134,8 @@ export function aboutMarkdown(): string {
   return `${lines.join('\n')}\n`;
 }
 
-export function llmsTxt(entries: Entry[]): string {
+export function llmsTxt(entries: Entry[], kits: Kit[] = []): string {
+  const kitLine = (kit: Kit) => `- [${kit.data.title}](${SITE}${kitMdPath(kit)}): ${kit.data.tagline} (${kitStatusLabel(kit)})`;
   const line = (entry: Entry) => {
     const href = entry.data.externalUrl ?? `${SITE}${mdPathFor(entry)}`;
     return `- [${entry.data.title}](${href}): ${entry.data.description} (${KIND_LABEL[entry.data.kind]}, ${formatLongDate(entry.data.date)})`;
@@ -119,7 +147,7 @@ export function llmsTxt(entries: Entry[]): string {
     '',
     `> ${BIO_SHORT}`,
     '',
-    'Alex Yao builds AI-native games and production multi-agent systems, where agents write real code under human direction. Every guide, post, and the About page on this site has a Markdown companion: add .md to those URLs, or read the links below.',
+    'Alex Yao builds AI-native games and production multi-agent systems, where agents write real code under human direction. Every guide, post, kit, and the About page on this site has a Markdown companion: add .md to those URLs, or read the links below.',
     '',
     '## Studios',
     '',
@@ -130,12 +158,14 @@ export function llmsTxt(entries: Entry[]): string {
     ...NOW_SHIPPING.map((game) => `- [${game.name}](${game.url}): ${game.note}`),
     ...(posts.length ? ['', '## Writing', '', ...posts.map(line)] : []),
     ...(guides.length ? ['', '## Guides', '', ...guides.map(line)] : []),
+    ...(kits.length ? ['', '## Kits', '', ...kits.map(kitLine)] : []),
     '',
     '## Site',
     '',
     `- [About (Markdown)](${SITE}/about.md)`,
     `- [All writing](${SITE}/)`,
     `- [Guides](${SITE}/guides/)`,
+    `- [Kits](${SITE}/kits/)`,
     `- [RSS](${SITE}/rss.xml)`,
     `- [Sitemap](${SITE}/sitemap.xml)`,
     '',

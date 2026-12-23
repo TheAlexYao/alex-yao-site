@@ -1,0 +1,112 @@
+---
+import type { GetStaticPaths } from 'astro';
+import { getEntry, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import InnerHeader from '../../components/InnerHeader.astro';
+import SubscribeBox from '../../components/SubscribeBox.astro';
+import Footer from '../../components/Footer.astro';
+import Icon from '../../components/Icon.astro';
+import { SITE, absolute } from '../../lib/site';
+import { ogForSlug } from '../../lib/og';
+import { kitMdPath, kitPath, kitStatusLabel, kitTag, loadKits, type Kit } from '../../lib/kits';
+import { pathFor, unbreakable } from '../../lib/writing';
+
+export const getStaticPaths = (async () => {
+  const kits = await loadKits();
+  return kits.map((kit) => ({ params: { slug: kit.id }, props: { kit } }));
+}) satisfies GetStaticPaths;
+
+const { kit } = Astro.props as { kit: Kit };
+const { Content } = await render(kit);
+const { title, tagline, description, status, price, checkoutUrl, includes, relatedPost } = kit.data;
+const resolvedOg = ogForSlug(kit.id);
+const path = kitPath(kit);
+const md = kitMdPath(kit);
+const live = status === 'live' && Boolean(checkoutUrl);
+
+const related = relatedPost ? await getEntry('writing', relatedPost) : undefined;
+if (relatedPost && !related) {
+  throw new Error(`kits/${kit.id}: relatedPost "${relatedPost}" does not match a file in src/content/writing/.`);
+}
+
+const amount = price?.match(/\d+(?:\.\d{1,2})?/)?.[0];
+const product = {
+  '@context': 'https://schema.org',
+  '@type': 'Product',
+  name: title,
+  description,
+  url: absolute(path),
+  brand: { '@type': 'Person', name: 'Alex Yao', url: `${SITE}/` },
+  ...(live && amount
+    ? {
+        offers: {
+          '@type': 'Offer',
+          price: amount,
+          priceCurrency: 'USD',
+          url: checkoutUrl,
+          availability: 'https://schema.org/InStock',
+        },
+      }
+    : {}),
+};
+---
+
+<Base title={`${title} · Kits · Alex Yao`} description={description} path={path} ogTitle={title} ogImage={resolvedOg} markdownPath={md} jsonLd={product} bodyClass="reading">
+  <InnerHeader current="Kits" />
+  <main id="main" class="page">
+    <article class="post kit">
+      <header class="post-head">
+        <a class="crumb mono" href="/kits/">
+          <Icon name="arrow-left" size={13} />
+          All kits
+        </a>
+        <p class="meta mono">
+          <span class:list={['kit-status', { 'is-live': status === 'live' }]}>{kitStatusLabel(kit)}</span>
+          <i class="sep" aria-hidden="true"></i>
+          <span>{includes.length} {includes.length === 1 ? 'item' : 'items'} inside</span>
+        </p>
+        <h1>{unbreakable(title)}</h1>
+        <p class="post-dek">{tagline}</p>
+        <div class="post-tools mono">
+          <a class="raw" href={md} type="text/markdown">View raw Markdown (.md)</a>
+        </div>
+      </header>
+
+      <section class="kit-includes" aria-labelledby="kit-includes-title">
+        <h2 class="kit-label mono" id="kit-includes-title">What's inside</h2>
+        <ul class="checklist">
+          {includes.map((item) => (
+            <li>
+              <Icon name="check" size={14} />
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div class="prose">
+        <Content />
+      </div>
+    </article>
+
+    <div class="kit-cta">
+      {live ? (
+        <a class="button" href={checkoutUrl} rel="noopener">{price ? `Get the kit (${price})` : 'Get the kit'}</a>
+      ) : (
+        <SubscribeBox
+          source={kitTag(kit)}
+          tag={kitTag(kit)}
+          heading="Get notified when this drops"
+          copy="Drop your email and I will send one note the day this goes live."
+          buttonLabel="Join waitlist"
+        />
+      )}
+      {related && (
+        <p class="related-line">
+          Read the notes behind it: <a href={related.data.externalUrl ?? pathFor(related)}>{related.data.title}</a>
+        </p>
+      )}
+    </div>
+  </main>
+  <Footer />
+</Base>

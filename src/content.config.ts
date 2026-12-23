@@ -31,6 +31,8 @@ const writing = defineCollection({
       ogImage: z.string().optional(),
       // Set when the piece lives elsewhere (syndicated or published on another site).
       externalUrl: z.url({ protocol: /^https$/ }).optional(),
+      // Slug of a kit in src/content/kits/. Shows a one-line link above the signup box.
+      relatedKit: z.string().optional(),
     })
     .refine((entry) => entry.kind !== 'guide' || entry.section === 'guides', {
       error: 'A guide belongs in the guides section.',
@@ -38,4 +40,30 @@ const writing = defineCollection({
     }),
 });
 
-export const collections = { writing };
+// Builder kits: src/content/kits/<slug>.md -> /kits/<slug>/.
+// A waitlist kit collects emails; a live kit links to its checkout.
+export const KIT_STATUSES = ['waitlist', 'live'] as const;
+
+const kits = defineCollection({
+  loader: glob({ base: './src/content/kits', pattern: '*.md' }),
+  schema: z
+    .object({
+      title: z.string().min(1).max(120),
+      tagline: z.string().min(1).max(160),
+      description: z.string().min(1).max(240),
+      status: z.enum(KIT_STATUSES),
+      price: z.string().min(1).max(24).optional(),
+      checkoutUrl: z.url({ protocol: /^https$/ }).optional(),
+      includes: z.array(z.string().min(1).max(200)).min(1),
+      // Slug of a writing entry that pairs with this kit.
+      relatedPost: z.string().optional(),
+      diagram: z.enum(DIAGRAMS).optional(),
+      order: z.number().default(10),
+    })
+    .refine((kit) => kit.status !== 'live' || Boolean(kit.checkoutUrl), {
+      error: 'A live kit needs a checkoutUrl.',
+      path: ['checkoutUrl'],
+    }),
+});
+
+export const collections = { writing, kits };

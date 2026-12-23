@@ -6,7 +6,7 @@ export const SITE = 'https://www.alexyao.me';
 export const SITE_NAME = 'Alex Yao';
 export const EMAIL = 'hi@alexyao.me';
 export const X_HANDLE = '@TheAlexYao';
-export const DEFAULT_OG = '/og-image.jpg';
+export const DEFAULT_OG = '/og-image.png';
 
 export const BIO_SHORT =
   'Founder of Aineko Games and Glass Rocket. Lead Instructor at Agent-J+. Long-form field notes on AI-native games, multi-agent studios, and what actually survives real players.';
@@ -15,6 +15,7 @@ export const NAV = [
   { label: 'Writing', href: '/' },
   { label: 'Games', href: 'https://aineko.cat' },
   { label: 'Guides', href: '/guides/' },
+  { label: 'Kits', href: '/kits/' },
   { label: 'About', href: '/about/' },
 ] as const;
 
@@ -80,5 +81,8 @@ export const FOOTER_LINKS = [
   { label: 'RSS', href: '/rss.xml' },
   { label: 'llms.txt', href: '/llms.txt' },
 ] as const;
+
+// The email list Worker (worker/). Override with PUBLIC_LIST_API_URL for local testing.
+export const LIST_API_URL = (import.meta.env.PUBLIC_LIST_API_URL || 'https://list.ainekolabs.com').replace(/\/+$/, '');
 
 export const absolute = (path: string) => new URL(path, SITE).href;

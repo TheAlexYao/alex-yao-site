@@ -1,10 +1,12 @@
 ---
-import { render } from 'astro:content';
+import { getEntry, render } from 'astro:content';
 import Base from './Base.astro';
 import InnerHeader from '../components/InnerHeader.astro';
 import Footer from '../components/Footer.astro';
 import Icon from '../components/Icon.astro';
-import { SITE, absolute, DEFAULT_OG } from '../lib/site';
+import SubscribeBox from '../components/SubscribeBox.astro';
+import { SITE, absolute } from '../lib/site';
+import { ogForSlug } from '../lib/og';
 import { KIND_LABEL, formatLongDate, isoDay, mdPathFor, pathFor, readingTime, tagKey, tagLabel, unbreakable, type Entry } from '../lib/writing';
 
 interface Props {
@@ -13,9 +15,16 @@ interface Props {
 const { entry } = Astro.props;
 const { Content } = await render(entry);
 const { title, description, date, updated, kind, tags, ogImage, section } = entry.data;
+const resolvedOg = ogForSlug(entry.id, ogImage);
 const path = pathFor(entry);
 const md = mdPathFor(entry);
 const isGuide = section === 'guides';
+
+// Optional pairing with a kit: a quiet one-line link above the signup box.
+const relatedKit = entry.data.relatedKit ? await getEntry('kits', entry.data.relatedKit) : undefined;
+if (entry.data.relatedKit && !relatedKit) {
+  throw new Error(`${entry.id}: relatedKit "${entry.data.relatedKit}" does not match a file in src/content/kits/.`);
+}
 
 const article = {
   '@context': 'https://schema.org',
@@ -26,7 +35,7 @@ const article = {
   dateModified: isoDay(updated ?? date),
   url: absolute(path),
   mainEntityOfPage: absolute(path),
-  image: absolute(ogImage ?? DEFAULT_OG),
+  image: absolute(resolvedOg),
   keywords: tags.map(tagLabel).join(', ') || undefined,
   author: { '@type': 'Person', '@id': `${SITE}/#person`, name: 'Alex Yao', url: `${SITE}/` },
   publisher: { '@type': 'Person', name: 'Alex Yao', url: `${SITE}/` },
@@ -39,7 +48,7 @@ const article = {
   description={description}
   path={path}
   ogTitle={title}
-  ogImage={ogImage}
+  ogImage={resolvedOg}
   ogType="article"
   published={date}
   modified={updated}
@@ -85,6 +94,14 @@ const article = {
         <Content />
       </div>
     </article>
+    <aside class="post-end" aria-label="Stay in touch">
+      {relatedKit && (
+        <p class="related-line">
+          Pairs with the kit: <a href={`/kits/${relatedKit.id}/`}>{relatedKit.data.title}</a>
+        </p>
+      )}
+      <SubscribeBox source={`post:${entry.id}`} heading="Get new field notes and kit drops" copy="No weekly fluff. Only real build notes, benchmarks, and new drops." />
+    </aside>
   </main>
   <Footer />
 </Base>

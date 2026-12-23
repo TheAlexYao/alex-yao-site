@@ -1,0 +1,13 @@
+{
+  "name": "alexyao-list",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit -p .",
+    "dev": "bunx wrangler dev",
+    "db:migrate:local": "bunx wrangler d1 migrations apply alexyao_list --local",
+    "db:migrate:remote": "bunx wrangler d1 migrations apply alexyao_list --remote",
+    "deploy": "bunx wrangler deploy"
+  }
+}
