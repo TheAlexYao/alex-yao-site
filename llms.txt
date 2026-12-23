@@ -3,7 +3,7 @@
 > Founder of Aineko Labs, Aineko Games, and Glass Rocket (Roblox). Lead Instructor at Agent-J+. Building games and multi-agent production systems.
 
 Location: St. Petersburg, FL, USA
-Email: alex@alexyao.me
+Email: hi@alexyao.me
 
 ## About
 
@@ -46,4 +46,4 @@ Everything Alex ships is real production code, written by specialized AI agents 
 - LinkedIn: https://linkedin.com/in/thealexyao
 - Twitch: https://twitch.tv/thealexyao
 - YouTube: https://youtube.com/@TheAlexYao
-- Email: alex@alexyao.me
+- Email: hi@alexyao.me
