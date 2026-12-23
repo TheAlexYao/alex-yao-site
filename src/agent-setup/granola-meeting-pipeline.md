@@ -76,8 +76,10 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`Granola webhook receiver listening on port ${PORT}`);
+const BIND = process.env.GRANOLA_BIND || '127.0.0.1';
+
+server.listen(PORT, BIND, () => {
+  console.log(`Granola webhook receiver listening on http://${BIND}:${PORT}`);
 });
 ```
 
@@ -103,6 +105,7 @@ After=network.target
 
 [Service]
 Type=simple
+Environment=GRANOLA_BIND=REPLACE_WITH_TAILSCALE_IP
 ExecStart=/usr/bin/node /root/clawd/scripts/granola-webhook-server.js
 Restart=always
 RestartSec=5

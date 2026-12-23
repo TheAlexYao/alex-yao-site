@@ -62,10 +62,10 @@ All devices should appear with `100.x.x.x` addresses. Note your host machine's I
 ### 3. Open the viewer
 
 ```text
-http://[YOUR-TAILSCALE-IP]:8787
+https://[YOUR-MACHINE].[YOUR-TAILNET].ts.net
 ```
 
-Your agent will have given you this URL when it finished setup.
+Your agent binds the server strictly to `127.0.0.1`, publishes it privately through `tailscale serve`, and protects reads and writes with a 32-byte `MD_TOKEN`. Sign in once with the token your agent generated.
 
 ### 4. Bookmark it
 
@@ -83,9 +83,9 @@ Your agent will have given you this URL when it finished setup.
 ```
 
 - Python reads your workspace and renders markdown as styled HTML
-- Edit files in the browser, save with one click
+- Server binds only to `127.0.0.1` and publishes privately through `tailscale serve`
+- Reads and edits require your generated `MD_TOKEN` (plus CSRF validation on saves)
 - Live reload detects when your AI agent changes a file
-- Tailscale encrypts everything in transit
 - Nothing is exposed to the public internet
 
 ## Troubleshooting

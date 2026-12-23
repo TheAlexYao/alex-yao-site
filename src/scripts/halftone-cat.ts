@@ -143,6 +143,12 @@ function start(root: HTMLElement) {
   }
 
   function step(t: number) {
+    if (reduced.matches) {
+      raf = 0;
+      ox.fill(0); oy.fill(0); vx.fill(0); vy.fill(0);
+      draw();
+      return;
+    }
     const dt = Math.min(0.033, (t - last) / 1000 || 0.016);
     last = t;
     let moving = false;
@@ -178,6 +184,18 @@ function start(root: HTMLElement) {
     last = performance.now();
     raf = requestAnimationFrame(step);
   }
+
+  reduced.addEventListener('change', () => {
+    if (reduced.matches) {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      ptr.active = false;
+      ox.fill(0); oy.fill(0); vx.fill(0); vy.fill(0);
+      draw();
+    }
+  });
 
   root.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'touch') return;

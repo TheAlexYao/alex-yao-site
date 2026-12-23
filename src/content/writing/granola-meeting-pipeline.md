@@ -201,14 +201,16 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`Granola webhook receiver on port ${PORT}`);
+const BIND = process.env.GRANOLA_BIND || '127.0.0.1';
+
+server.listen(PORT, BIND, () => {
+  console.log(`Granola webhook receiver on http://${BIND}:${PORT}`);
 });
 ```
 
 > **Security note**
 >
-> Bind this to your Tailscale IP so only devices on your private network can reach it. No public internet exposure.
+> Set `GRANOLA_BIND` to your Tailscale IPv4 address (from `tailscale ip -4`), or leave it on `127.0.0.1` behind `tailscale serve`. Only devices on your private tailnet can reach it.
 
 Run as a systemd service:
 
@@ -216,10 +218,11 @@ Run as a systemd service:
 # /etc/systemd/system/granola-webhook.service
 [Unit]
 Description=Granola Webhook Receiver
-After=network.target
+After=network.target tailscaled.service
 
 [Service]
 Type=simple
+Environment=GRANOLA_BIND=REPLACE_WITH_TAILSCALE_IP
 ExecStart=/usr/bin/node /root/clawd/scripts/granola-webhook-server.js
 Restart=always
 

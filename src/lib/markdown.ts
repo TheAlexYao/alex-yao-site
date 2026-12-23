@@ -119,7 +119,7 @@ export function llmsTxt(entries: Entry[]): string {
     '',
     `> ${BIO_SHORT}`,
     '',
-    'Alex Yao builds AI-native games and production multi-agent systems, where agents write real code under human direction. Every page on this site has a Markdown companion: add .md to a writing URL, or read the links below.',
+    'Alex Yao builds AI-native games and production multi-agent systems, where agents write real code under human direction. Every guide, post, and the About page on this site has a Markdown companion: add .md to those URLs, or read the links below.',
     '',
     '## Studios',
     '',

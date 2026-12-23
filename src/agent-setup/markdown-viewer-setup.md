@@ -39,7 +39,8 @@ Write this exact file to `~/clawd/scripts/md-server.py`:
 ```python
 #!/usr/bin/env python3
 """Lightweight markdown file browser with live-reload."""
-import os, hashlib
+import os, hashlib, hmac, secrets, html as html_mod
+from http.cookies import SimpleCookie
 from pathlib import Path
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 import markdown
@@ -47,7 +48,10 @@ import urllib.parse
 
 ROOT = Path(os.environ.get("MD_ROOT", os.path.expanduser("~/clawd")))
 PORT = int(os.environ.get("MD_PORT", "8787"))
-BIND = os.environ.get("MD_BIND", "0.0.0.0")
+BIND = os.environ.get("MD_BIND", "127.0.0.1")
+TOKEN = os.environ.get("MD_TOKEN", "").strip()
+if not TOKEN:
+    raise SystemExit("MD_TOKEN must be set (run: openssl rand -hex 32)")
 
 CSS = """
 body { font-family: -apple-system, system-ui, sans-serif; max-width: 800px;
@@ -129,22 +133,55 @@ def render_md(rel_path):
     parts.append(LIVE_RELOAD_JS.replace("HASH_PLACEHOLDER", h))
     return "\n".join(parts)
 
-def render_edit(rel_path):
+def render_edit(rel_path, csrf_token):
     p = ROOT / rel_path
     raw = p.read_text(errors="replace")
-    escaped = raw.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;")
+    escaped = html_mod.escape(raw)
     return f"""
     <div class='breadcrumb'><a href="/">~/workspace</a> /
     <a href="/{rel_path}">{rel_path.name}</a> / edit</div>
     <h1>\u270f\ufe0f {rel_path.name}</h1>
     <form method="POST" action="/{rel_path}?save=1">
+    <input type="hidden" name="csrf" value="{html_mod.escape(csrf_token)}">
     <textarea name="content">{escaped}</textarea><br>
     <button class="save-btn" type="submit">\U0001f4be Save</button>
     <a href="/{rel_path}" style="margin-left:1em;">Cancel</a>
     </form>"""
 
+CSRF_TOKEN = secrets.token_hex(24)
+
 class Handler(SimpleHTTPRequestHandler):
+    def _is_authed(self):
+        auth = self.headers.get("Authorization", "")
+        if auth.startswith("Bearer ") and hmac.compare_digest(auth[7:].strip(), TOKEN):
+            return True
+        raw_cookie = self.headers.get("Cookie", "")
+        if raw_cookie:
+            jar = SimpleCookie()
+            jar.load(raw_cookie)
+            c = jar.get("md_session")
+            if c and hmac.compare_digest(c.value, TOKEN):
+                return True
+        return False
+
+    def _send_login(self, error=""):
+        msg = f"<p style='color:#c00'>{html_mod.escape(error)}</p>" if error else ""
+        page = (
+            f"<!DOCTYPE html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
+            f"<title>Sign in</title><style>{CSS}</style></head><body>"
+            f"<h1>Workspace Viewer</h1>{msg}"
+            f"<form method='POST' action='/_login'>"
+            f"<input type='password' name='token' placeholder='Access token' style='padding:8px;width:280px'> "
+            f"<button class='save-btn' type='submit'>Sign in</button></form></body></html>"
+        )
+        self.send_response(401)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.end_headers()
+        self.wfile.write(page.encode())
+
     def do_GET(self):
+        if not self._is_authed():
+            self._send_login(); return
         parsed = urllib.parse.urlparse(self.path)
         path = urllib.parse.unquote(parsed.path).strip("/")
         qs = urllib.parse.parse_qs(parsed.query)
@@ -158,7 +195,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(file_hash(full).encode()); return
         if full.is_dir(): body = render_dir(rel)
         elif full.suffix == ".md":
-            body = render_edit(rel) if "edit" in qs else render_md(rel)
+            body = render_edit(rel, CSRF_TOKEN) if "edit" in qs else render_md(rel)
         else:
             self.send_response(200); self.send_header("Content-Type", "application/octet-stream"); self.end_headers()
             self.wfile.write(full.read_bytes()); return
@@ -168,13 +205,29 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urllib.parse.urlparse(self.path)
+        length = int(self.headers.get("Content-Length", 0))
+        body = self.rfile.read(length).decode()
+        params = urllib.parse.parse_qs(body)
+        if parsed.path == "/_login":
+            submitted = params.get("token", [""])[0].strip()
+            if hmac.compare_digest(submitted, TOKEN):
+                self.send_response(303)
+                self.send_header("Set-Cookie", f"md_session={TOKEN}; Path=/; HttpOnly; SameSite=Strict")
+                self.send_header("Location", "/")
+                self.end_headers()
+            else:
+                self._send_login("Invalid token")
+            return
+        if not self._is_authed():
+            self.send_error(401); return
+        if not hmac.compare_digest(params.get("csrf", [""])[0], CSRF_TOKEN):
+            self.send_error(403); return
         path = urllib.parse.unquote(parsed.path).strip("/")
         rel = Path(path); full = ROOT / rel
         try: full.resolve().relative_to(ROOT.resolve())
         except ValueError: self.send_error(403); return
-        length = int(self.headers.get("Content-Length", 0))
-        body = self.rfile.read(length).decode()
-        params = urllib.parse.parse_qs(body)
+        if full.suffix != ".md":
+            self.send_error(403); return
         content = params.get("content", [""])[0]
         full.write_text(content)
         self.send_response(303); self.send_header("Location", f"/{rel}"); self.end_headers()
@@ -200,17 +253,27 @@ Set these environment variables based on the host:
 |----------|---------|-------------|
 | `MD_ROOT` | `~/clawd` | Path to workspace directory |
 | `MD_PORT` | `8787` | Port to serve on |
-| `MD_BIND` | `0.0.0.0` | Bind address (0.0.0.0 = all interfaces) |
+| `MD_BIND` | `127.0.0.1` | Loopback bind address (keep `127.0.0.1` and publish privately via `tailscale serve`, or bind explicitly to your Tailscale IPv4 from `tailscale ip -4`) |
+| `MD_TOKEN` | *(required)* | Random 32-byte hex access token (`openssl rand -hex 32`) required for viewing and editing |
 
-## Step 4: Start the server
+Generate a token before starting:
 
 ```bash
-nohup python3 ~/clawd/scripts/md-server.py > /tmp/md-viewer.log 2>&1 &
+export MD_TOKEN=$(openssl rand -hex 32)
 ```
 
-Verify it's running:
+## Step 4: Start the server and publish over Tailscale Serve
+
 ```bash
-curl -s -o /dev/null -w "%{http_code}" http://localhost:8787/
+MD_BIND=127.0.0.1 MD_TOKEN="$MD_TOKEN" nohup python3 ~/clawd/scripts/md-server.py > /tmp/md-viewer.log 2>&1 &
+tailscale serve --bg http://127.0.0.1:8787
+```
+
+Verify it is running (unauthenticated requests return `401`, authenticated requests return `200`):
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8787/
+# Should return 401
+curl -s -o /dev/null -w "%{http_code}\n" -H "Authorization: Bearer $MD_TOKEN" http://127.0.0.1:8787/
 # Should return 200
 ```
 
@@ -240,7 +303,9 @@ Create `~/Library/LaunchAgents/com.md-viewer.plist`:
         <key>MD_PORT</key>
         <string>8787</string>
         <key>MD_BIND</key>
-        <string>0.0.0.0</string>
+        <string>127.0.0.1</string>
+        <key>MD_TOKEN</key>
+        <string>REPLACE_WITH_GENERATED_TOKEN</string>
     </dict>
     <key>RunAtLoad</key>
     <true/>
@@ -274,7 +339,8 @@ After=network.target tailscaled.service
 ExecStart=/usr/bin/python3 HOMEDIR/clawd/scripts/md-server.py
 Environment=MD_ROOT=HOMEDIR/clawd
 Environment=MD_PORT=8787
-Environment=MD_BIND=0.0.0.0
+Environment=MD_BIND=127.0.0.1
+Environment=MD_TOKEN=REPLACE_WITH_GENERATED_TOKEN
 Restart=always
 RestartSec=5
 
@@ -293,19 +359,19 @@ systemctl enable --now md-viewer
 
 Tell the user:
 
-1. The Tailscale IP of this machine (from `tailscale ip -4`)
-2. The URL to access: `http://[TAILSCALE_IP]:8787`
-3. Confirm the server is running and returning 200
+1. The private Tailscale Serve HTTPS URL (from `tailscale serve status`, e.g. `https://[hostname].[tailnet].ts.net`)
+2. Confirm `MD_BIND=127.0.0.1` is set and the server returns `401` unauthenticated and `200` with the token
+3. Share the generated `MD_TOKEN` securely so they can sign in once from their browser on Tailscale
 
-Then tell them to install Tailscale on their other devices (MacBook, iPhone) using the same account, and open that URL.
+Then tell them to install Tailscale on their other devices (MacBook, iPhone) using the same account, and open that private HTTPS URL.
 
 ## What this gives you
 
 - **File browser**: Navigate your entire workspace in a web UI
 - **Markdown rendering**: `.md` files display as formatted HTML with syntax highlighting
-- **In-browser editing**: Click Edit, change content, click Save
+- **In-browser editing**: Click Edit, change content, click Save (token + CSRF protected, `.md` files only)
 - **Live reload**: When any process (including your AI agent) modifies a file you're viewing, a green banner appears - click it to refresh
-- **Security**: Bound to Tailscale network only. Nothing exposed to the public internet. Tailscale handles encryption.
+- **Security**: Bound strictly to `127.0.0.1`, exposed only to your Tailscale network via `tailscale serve` HTTPS, and gated behind a 32-byte `MD_TOKEN`. Nothing is exposed to the public internet.
 
 ## Troubleshooting
 
