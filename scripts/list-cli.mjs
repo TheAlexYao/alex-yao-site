@@ -2,8 +2,10 @@
 // Local admin CLI for the alexyao.me email list (worker/).
 //
 //   bun run list:stats
-//   bun run list:draft -- <slug> [--tag <tag>]    write drafts/broadcasts/<slug>.json and preview it. Never sends.
-//   bun run list:send  -- <slug> --confirm-send   send drafts/broadcasts/<slug>.json
+//   bun run list:draft -- <slug> [--tag <tag> | --all]   write drafts/broadcasts/<slug>.json and preview it. Never sends.
+//   bun run list:send  -- <slug> --confirm-send          send drafts/broadcasts/<slug>.json (resumes a part-sent one)
+//
+// Audience: newsletter subscribers by default. --tag kits, --tag kit:<slug>, or --all to change it.
 //
 // Env: LIST_API_URL (default https://list.ainekolabs.com), LIST_ADMIN_TOKEN (required for API calls).
 // The token is read from the environment and never printed.
@@ -18,15 +20,25 @@ const API = (process.env.LIST_API_URL || 'https://list.ainekolabs.com').replace(
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{0,99}$/;
 const TAG_RE = /^[a-z0-9:_-]{1,64}$/;
 
-function fail(message) {
+const USAGE = 'Usage: list-cli.mjs <stats | draft <slug> [--tag <tag> | --all] | send <slug> --confirm-send>';
+
+function fail(message, code = 1) {
   console.error(`Error: ${message}`);
-  process.exit(1);
+  process.exit(code);
 }
+
+const usage = (message) => fail(`${message}\n${USAGE}`, 2);
 
 function token() {
   const value = process.env.LIST_ADMIN_TOKEN;
   if (!value) fail('LIST_ADMIN_TOKEN is not set. Export it in this shell first.');
   return value;
+}
+
+/** A short, single-line error string from the server, never a raw upstream body. */
+function serverError(data) {
+  const error = data && typeof data === 'object' ? data.error : undefined;
+  return typeof error === 'string' ? error.replace(/[\r\n]+/g, ' ').slice(0, 300) : 'no error message';
 }
 
 async function api(path, body) {
@@ -37,13 +49,25 @@ async function api(path, body) {
       ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
-  }).catch((error) => fail(`Could not reach ${API}: ${error.message}`));
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    fail(`${path} returned ${res.status}: ${data.error ?? JSON.stringify(data)}`);
+  }).catch((error) => fail(`Could not reach ${API}: ${error?.message ?? 'network error'}`));
+  let data;
+  try {
+    data = await res.json();
+  } catch {
+    fail(`${path} returned ${res.status} with a body that is not JSON. Check LIST_API_URL.`);
   }
+  if (!data || typeof data !== 'object') fail(`${path} returned ${res.status} with an unexpected body.`);
+  if (!res.ok) fail(`${path} returned ${res.status}: ${serverError(data)}`);
   return data;
 }
+
+/** The audience a draft or flag set means: { tag } or { all: true }. */
+function audienceOf(spec) {
+  return spec.all === true ? { all: true } : { tag: spec.tag || 'newsletter' };
+}
+
+const audienceText = (audience) =>
+  audience.all ? 'all active subscribers (every scope)' : audience.tag === 'newsletter' ? 'newsletter (default)' : audience.tag;
 
 function table(rows, headers) {
   const widths = headers.map((h, i) => Math.max(h.length, ...rows.map((r) => String(r[i]).length)));
@@ -81,8 +105,14 @@ async function stats() {
   if (s.recentBroadcasts?.length) {
     console.log('\nRecent broadcasts');
     table(
-      s.recentBroadcasts.map((b) => [b.sent_at.slice(0, 16).replace('T', ' '), b.slug, b.tag_filter ?? 'all', b.recipient_count]),
-      ['Sent (UTC)', 'Slug', 'Tag', 'Recipients'],
+      s.recentBroadcasts.map((b) => [
+        String(b.sent_at ?? b.started_at ?? '').slice(0, 16).replace('T', ' '),
+        b.slug,
+        b.tag_filter ?? 'all',
+        b.status ?? 'sent',
+        b.recipient_count,
+      ]),
+      ['When (UTC)', 'Slug', 'Audience', 'Status', 'Recipients'],
     );
   }
 }
@@ -135,9 +165,9 @@ function highlights(body) {
 }
 
 const escapeHtml = (s) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-function buildDraft(slug, tag) {
+function buildDraft(slug, audience) {
   const file = join(ROOT, 'src/content/writing', `${slug}.md`);
   if (!existsSync(file)) fail(`No post at ${relative(ROOT, file)}`);
   const { data, body } = parseFrontmatter(readFileSync(file, 'utf8'));
@@ -166,7 +196,7 @@ function buildDraft(slug, tag) {
           .map((p) => `<li style="margin:0 0 6px">${escapeHtml(p)}</li>`)
           .join('')}</ul>`
       : '',
-    `<p style="margin:0 0 24px"><a href="${url}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#0a3fd8;color:#faf7f0;font-weight:600;text-decoration:none">Read it</a></p>`,
+    `<p style="margin:0 0 24px"><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#0a3fd8;color:#faf7f0;font-weight:600;text-decoration:none">Read it</a></p>`,
     '<p style="margin:0">Alex</p>',
   ]
     .filter(Boolean)
@@ -179,85 +209,151 @@ function buildDraft(slug, tag) {
     subject: data.title,
     text,
     html: wrapped,
-    ...(tag ? { tag } : {}),
+    ...audience,
     url,
     createdAt: new Date().toISOString(),
   };
 }
 
-async function draft(slug, tag) {
-  if (!slug || !SLUG_RE.test(slug)) fail('Usage: list:draft -- <slug> [--tag <tag>]');
-  if (tag && !TAG_RE.test(tag)) fail(`Tag "${tag}" must match ${TAG_RE}`);
+async function preview(content, audience) {
+  return api('/admin/broadcast/preview', {
+    slug: content.slug,
+    subject: content.subject,
+    text: content.text,
+    html: content.html,
+    ...audience,
+  });
+}
+
+function printAudience(audience, p) {
+  console.log(`Audience: ${audienceText(audience)}`);
+  if (p) {
+    console.log(`Recipients: ${p.recipientCount} active in this audience`);
+    if (p.broadcastStatus === 'sending') console.log(`Part-sent: ${p.remainingCount} still to receive it. Sending resumes from there.`);
+  }
+}
+
+async function draft(slug, audience) {
+  if (!slug || !SLUG_RE.test(slug)) usage('draft needs a post slug.');
+  if (audience.tag && !TAG_RE.test(audience.tag)) usage(`Tag "${audience.tag}" must match ${TAG_RE}`);
   const out = join(ROOT, 'drafts/broadcasts', `${slug}.json`);
-  const content = buildDraft(slug, tag);
+  const content = buildDraft(slug, audience);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, `${JSON.stringify(content, null, 2)}\n`);
   console.log(`Draft saved: ${relative(ROOT, out)}`);
   console.log('Edit the subject, text, and html there before sending.\n');
 
   if (!process.env.LIST_ADMIN_TOKEN) {
-    console.log('LIST_ADMIN_TOKEN is not set, so no server preview. Text version:\n');
+    printAudience(audience);
+    console.log('Recipients: unknown (LIST_ADMIN_TOKEN is not set, so no server preview). Text version:\n');
     console.log(content.text);
     return;
   }
-  const preview = await api('/admin/broadcast/preview', {
-    slug: content.slug,
-    subject: content.subject,
-    text: content.text,
-    html: content.html,
-    tag: content.tag,
-  });
-  console.log(`Recipients: ${preview.recipientCount}${content.tag ? ` (tag ${content.tag})` : ' (all active)'}`);
-  if (preview.alreadySent) console.log(`Warning: a broadcast with slug "${slug}" was already sent. Sending again will be refused.`);
-  console.log(`Subject: ${preview.subject}\n`);
-  console.log(preview.previewText);
+  const p = await preview(content, audience);
+  printAudience(audience, p);
+  if (p.alreadySent) console.log(`Warning: a broadcast with slug "${slug}" was already sent. Sending again will be refused.`);
+  console.log(`Subject: ${p.subject}\n`);
+  console.log(p.previewText);
   console.log('Nothing was sent.');
 }
 
 // ------------------------------------------------------------------- send
 
+function readDraft(file) {
+  let content;
+  try {
+    content = JSON.parse(readFileSync(file, 'utf8'));
+  } catch (error) {
+    fail(`${relative(ROOT, file)} is not valid JSON (${error instanceof SyntaxError ? error.message : 'unreadable'}). Fix it or run list:draft again.`);
+  }
+  if (!content || typeof content !== 'object' || Array.isArray(content)) fail(`${relative(ROOT, file)} must hold a JSON object.`);
+  for (const key of ['slug', 'subject', 'text']) {
+    if (typeof content[key] !== 'string' || !content[key].trim()) fail(`${relative(ROOT, file)} is missing "${key}".`);
+  }
+  if (content.tag !== undefined && (typeof content.tag !== 'string' || !TAG_RE.test(content.tag))) fail(`Draft tag must match ${TAG_RE}`);
+  if (content.all !== undefined && typeof content.all !== 'boolean') fail('Draft "all" must be true or false.');
+  if (content.all === true && content.tag) fail('Draft sets both "tag" and "all". Keep one.');
+  return content;
+}
+
+// One server call sends up to 1,000 recipients; a bigger list resumes over several calls.
+const MAX_SEND_CALLS = 50;
+
 async function send(slug, confirmed) {
-  if (!slug || !SLUG_RE.test(slug)) fail('Usage: list:send -- <slug> --confirm-send');
+  if (!slug || !SLUG_RE.test(slug)) usage('send needs a draft slug.');
   const file = join(ROOT, 'drafts/broadcasts', `${slug}.json`);
   if (!existsSync(file)) fail(`No draft at ${relative(ROOT, file)}. Run list:draft first.`);
-  const content = JSON.parse(readFileSync(file, 'utf8'));
+  const content = readDraft(file);
+  const audience = audienceOf(content);
+
+  if (!process.env.LIST_ADMIN_TOKEN && !confirmed) {
+    printAudience(audience);
+    console.log(`Not sending. Re-run with --confirm-send to send ${relative(ROOT, file)} for real.`);
+    process.exit(2);
+  }
+  const p = await preview(content, audience);
+  printAudience(audience, p);
+  if (p.alreadySent) fail(`Broadcast "${content.slug}" was already sent.`);
   if (!confirmed) {
     console.log(`Not sending. Re-run with --confirm-send to send ${relative(ROOT, file)} for real.`);
     process.exit(2);
   }
-  const result = await api('/admin/broadcast/send', {
-    confirmSend: true,
-    slug: content.slug,
-    subject: content.subject,
-    text: content.text,
-    html: content.html,
-    tag: content.tag,
-  });
-  console.log(`Broadcast "${result.slug}": sent ${result.sent}, failed ${result.failed}.`);
-  if (!result.ok) process.exit(1);
+
+  const payload = { confirmSend: true, slug: content.slug, subject: content.subject, text: content.text, html: content.html, ...audience };
+  let sent = 0;
+  let result;
+  for (let call = 0; call < MAX_SEND_CALLS; call++) {
+    result = await api('/admin/broadcast/send', payload);
+    sent += Number(result.sent) || 0;
+    console.log(`  sent ${result.sent}, failed ${result.failed}, still to send ${result.remaining}`);
+    if (result.status === 'sent' || Number(result.failed) > 0 || !Number(result.sent)) break;
+  }
+  console.log(`Broadcast "${result.slug}" to ${result.audience}: ${sent} sent this run, ${result.delivered} delivered in total, ${result.remaining} left.`);
+  if (result.status !== 'sent') {
+    console.log('Not finished. Run the same send command again to resume; nobody who already got it is sent it twice.');
+    process.exit(1);
+  }
 }
 
 // ------------------------------------------------------------------- main
 
+function parseArgs(argv) {
+  const out = { positional: [], tag: undefined, all: false, confirmSend: false };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--') continue; // `bun run list:draft -- <slug>` may pass the separator through
+    if (arg === '--tag') {
+      const value = argv[i + 1];
+      if (value === undefined || value.startsWith('-')) usage('--tag needs a value, for example --tag kit:ai-game-studio');
+      if (out.tag !== undefined) usage('--tag given twice.');
+      out.tag = value;
+      i++;
+    } else if (arg === '--all') out.all = true;
+    else if (arg === '--confirm-send') out.confirmSend = true;
+    else if (arg.startsWith('-')) usage(`Unknown option ${arg}`);
+    else out.positional.push(arg);
+  }
+  if (out.tag !== undefined && out.all) usage('Use either --tag or --all, not both.');
+  return out;
+}
+
 const [command, ...rest] = process.argv.slice(2);
-const flag = (name) => rest.includes(name);
-const option = (name) => {
-  const i = rest.indexOf(name);
-  return i >= 0 ? rest[i + 1] : undefined;
-};
-const positional = rest.filter((arg, i) => !arg.startsWith('--') && rest[i - 1] !== '--tag');
+const args = parseArgs(rest);
 
 switch (command) {
   case 'stats':
+    if (args.positional.length || args.tag !== undefined || args.all || args.confirmSend) usage('stats takes no arguments.');
     await stats();
     break;
   case 'draft':
-    await draft(positional[0], option('--tag'));
+    if (args.positional.length !== 1 || args.confirmSend) usage('draft takes one slug and never sends.');
+    await draft(args.positional[0], args.all ? { all: true } : { tag: args.tag ?? 'newsletter' });
     break;
   case 'send':
-    await send(positional[0], flag('--confirm-send'));
+    if (args.positional.length !== 1 || args.tag !== undefined || args.all) usage('send takes one slug; the audience comes from the draft file.');
+    await send(args.positional[0], args.confirmSend);
     break;
   default:
-    console.log('Usage: list-cli.mjs <stats | draft <slug> [--tag <tag>] | send <slug> --confirm-send>');
-    process.exit(command ? 1 : 0);
+    console.log(USAGE);
+    process.exit(command ? 2 : 0);
 }

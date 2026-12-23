@@ -36,6 +36,8 @@ export interface Env {
   PUBLIC_BASE_URL: string;
   FROM_EMAIL: string;
   REPLY_TO: string;
+  /** Most confirmation emails sent per UTC day (default 60), so signups cannot use up the Resend quota. */
+  DAILY_CONFIRM_CAP?: string;
   // Secrets
   RESEND_API_KEY?: string;
   LIST_ADMIN_TOKEN?: string;
@@ -49,10 +51,12 @@ export interface SubscriberRow {
   status: Status;
   source: string;
   tags_json: string;
+  pending_tag: string | null;
   confirm_token_hash: string | null;
   confirm_expires_at: string | null;
   unsub_token: string;
   created_at: string;
   confirmed_at: string | null;
+  welcomed_at: string | null;
   unsubscribed_at: string | null;
 }

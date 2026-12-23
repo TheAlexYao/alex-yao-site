@@ -14,7 +14,7 @@ routes = [{ pattern = "list.ainekolabs.com", custom_domain = true }]
 [[d1_databases]]
 binding = "DB"
 database_name = "alexyao_list"
-database_id = "PLACEHOLDER_D1_ID"
+database_id = "6cb82c9e-353a-4d84-97aa-b1a2d68351e3"
 migrations_dir = "migrations"
 
 [vars]
@@ -23,3 +23,6 @@ SITE_URL = "https://www.alexyao.me"
 PUBLIC_BASE_URL = "https://list.ainekolabs.com"
 FROM_EMAIL = "Alex Yao <notes@alexyao.me>"
 REPLY_TO = "hi@alexyao.me"
+# Most confirmation emails per UTC day, so public signups never use up the 100/day
+# Resend free quota that welcomes and broadcasts also need.
+DAILY_CONFIRM_CAP = "60"

@@ -17,15 +17,21 @@ export function randomToken(bytes = 32): string {
 
 export const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 
+type SubtleWithCompare = SubtleCrypto & { timingSafeEqual?: (a: ArrayBuffer | ArrayBufferView, b: ArrayBuffer | ArrayBufferView) => boolean };
+
 /**
  * Constant-time string comparison. Both sides are hashed first so the
- * comparison always runs over 32 bytes, whatever the input lengths.
+ * comparison always runs over two 32-byte digests, whatever the input lengths.
+ * Uses the Workers-native crypto.subtle.timingSafeEqual; the loop is only a
+ * fallback for test runtimes (Bun) that lack it.
  */
 export async function safeEqual(a: string, b: string): Promise<boolean> {
   const [ha, hb] = await Promise.all([
     crypto.subtle.digest('SHA-256', encoder.encode(a)),
     crypto.subtle.digest('SHA-256', encoder.encode(b)),
   ]);
+  const subtle = crypto.subtle as SubtleWithCompare;
+  if (typeof subtle.timingSafeEqual === 'function') return subtle.timingSafeEqual(ha, hb);
   const x = new Uint8Array(ha);
   const y = new Uint8Array(hb);
   let diff = 0;
@@ -74,11 +80,15 @@ export function parseTags(json: string | null | undefined): string[] {
   }
 }
 
-export function mergeTag(json: string | null | undefined, tag: string | undefined): string {
+export function mergeTag(json: string | null | undefined, tag: string | null | undefined): string {
   const tags = parseTags(json);
   if (tag && !tags.includes(tag) && tags.length < 50) tags.push(tag);
   return JSON.stringify(tags);
 }
+
+/** Consent scopes. A signup with no tag is a newsletter signup. */
+export const NEWSLETTER_TAG = 'newsletter';
+export const KITS_TAG = 'kits';
 
 // ------------------------------------------------------------------- HTTP
 

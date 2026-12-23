@@ -8,14 +8,27 @@ It lives apart from the Astro site: the site build never touches this folder, an
 
 | Route | What it does |
 |---|---|
-| `GET /health` | `{ ok: true }` |
-| `POST /subscribe` | JSON `{ email, source?, tag?, company? }` or a plain HTML form post. Double opt-in: sends a confirm link. |
-| `GET /confirm?token=` | Activates the address once, sends one welcome email, shows a confirmation page. |
-| `GET /unsubscribe?token=` | Unsubscribes and shows a page. |
-| `POST /unsubscribe?token=` | RFC 8058 one-click unsubscribe for mail clients. Returns `{ ok: true }`. |
-| `GET /admin/stats` | Counts by status, tag, and source, plus the last 10 broadcasts. |
-| `POST /admin/broadcast/preview` | `{ slug, subject, text, html?, tag? }`. Counts recipients and renders the email. Sends nothing. |
-| `POST /admin/broadcast/send` | Same body plus `confirmSend: true`. Sends to active subscribers (optionally one tag). A slug can only ever be sent once. |
+| `GET /health` | Runs a D1 query against the current schema. `{ ok, db, resendKey, adminToken }` as booleans only; `503` if D1 or the migration is missing. |
+| `POST /subscribe` | JSON `{ email, source?, tag?, company? }` or a plain HTML form post. Double opt-in: sends a confirm link. Always answers `check_email`, whatever state the address is in. |
+| `GET /confirm?token=` | Read-only. Shows a "Confirm subscription" button that POSTs. Mail scanners that open links change nothing. |
+| `POST /confirm` | `token` in the form body (or query). Uses the token once, grants the requested scope, and sends the newsletter welcome once per subscriber. |
+| `GET /unsubscribe?token=` | Read-only. Shows a "Confirm unsubscribe" button that POSTs `token` and `confirm=1`. |
+| `POST /unsubscribe` | RFC 8058 one-click (`List-Unsubscribe=One-Click` in the body, token in query or body) returns `{ ok: true }`; the button (`confirm=1`) returns a page. A bare POST gets `400`. |
+| `GET /admin/stats` | Counts by status, confirmed tag, and source, plus the last 10 broadcasts. |
+| `POST /admin/broadcast/preview` | `{ slug, subject, text, html?, tag?, all? }`. Counts recipients (and what is left of a part-sent slug) and renders the email. Sends nothing. |
+| `POST /admin/broadcast/send` | Same body plus `confirmSend: true`. Resumable: see below. |
+
+### Consent scopes (tags)
+
+- `newsletter`: the homepage and article signup boxes (and any signup with no tag).
+- `kits`: the `/kits/` index, "hear when a kit drops".
+- `kit:<slug>`: one kit's waitlist.
+
+A scope only lands in `tags_json` on `POST /confirm`. Until then it waits in `pending_tag`, so nobody can add a scope to someone else's address. An address that unsubscribes and signs up again starts with no scopes. Broadcasts go to `newsletter` unless the body names another `tag` or sets `all: true`, so kit-waitlist-only readers never get essays they did not ask for.
+
+### Broadcasts
+
+Each send call works through up to 10 batches of 100. Every batch re-reads who is still active and has no `sent` row in `broadcast_deliveries` for this slug, so someone who unsubscribes mid-send is skipped, and a re-run of the same slug resumes without sending anyone a second copy. Batch idempotency keys come from the slug and the recipient IDs. The slug is marked `sent` once nobody is left; after that a send of the same slug gets `409`. Resuming with a different subject or audience is refused.
 
 Admin routes need `Authorization: Bearer $LIST_ADMIN_TOKEN`. They return `401` for a missing or wrong token and `503` if the secret is not set.
 
@@ -24,6 +37,8 @@ Admin routes need `Authorization: Bearer $LIST_ADMIN_TOKEN`. They return `401` f
 - CORS only for the origins in `ALLOWED_ORIGINS`. The exact origin is reflected, never `*`, and no credentials are allowed. A browser POST from any other origin gets `403`.
 - Honeypot: a filled `company` field gets a fake success with no database write and no email.
 - Rate limits in D1: 5 signups per IP per 15 minutes and 3 per address per hour. Only SHA-256 hashes of the IP and address are stored in `rate_limits`.
+- A global budget of `DAILY_CONFIRM_CAP` confirmation emails per UTC day (default 60, in `wrangler.toml`) keeps public signups from using up the 100/day Resend quota. Past it, every signup gets `503` "paused for today", whatever the address.
+- The confirm email is sent before its token is stored, and the stored token only changes on a row that is not active, so a failed send or a racing confirm never undoes anything.
 - Confirm tokens are 32 random bytes. Only their SHA-256 hash is stored, they expire after 48 hours, and they work once.
 - Unsubscribe tokens are 32 random bytes, one per subscriber, and every email carries `List-Unsubscribe` and `List-Unsubscribe-Post` headers.
 - An address that already bounced gets the same "check your email" answer, but no new email is sent to it.
@@ -67,14 +82,12 @@ Use the CLI in the repo root (`scripts/list-cli.mjs`):
 ```sh
 export LIST_ADMIN_TOKEN=...            # never printed by the CLI
 bun run list:stats
-bun run list:draft -- <post-slug> [--tag kit:<slug>]   # writes drafts/broadcasts/<slug>.json and previews
+bun run list:draft -- <post-slug> [--tag kits | --tag kit:<slug> | --all]   # newsletter by default; writes drafts/broadcasts/<slug>.json and previews
 # edit drafts/broadcasts/<slug>.json by hand
-bun run list:send -- <post-slug> --confirm-send
+bun run list:send -- <post-slug> --confirm-send   # prints audience and count first; resumes until done
 ```
 
 ## Limits to know
 
-- Resend's free plan allows 100 emails a day and 3,000 a month. A broadcast bigger than that will partly fail; the response reports `sent` and `failed` counts.
-- One send call handles up to 4,500 recipients (45 Resend batch calls, under the free Workers limit of 50 outgoing requests per call). Above that, split the send by tag.
-- The slug is locked before sending. If a batch fails, the slug stays used; send the rest under a new slug and a tag filter.
-- `GET /unsubscribe` acts on the first visit. Some corporate link scanners open links in emails, which can unsubscribe a reader by mistake. If that shows up in the numbers, change GET to show a confirm button that POSTs.
+- Resend's free plan allows 100 emails a day and 3,000 a month. A broadcast bigger than the day's quota stops with failed batches; run the same send again the next day and it picks up where it stopped.
+- One send call handles up to 1,000 recipients (10 batches), well under the free Workers limits of 50 subrequests and 50 D1 queries per call. The CLI keeps calling until the slug is done.

@@ -9,7 +9,7 @@ interface Props {
   copy?: string;
   buttonLabel?: string;
   source: string; // e.g. home, post:<slug>, kit:<slug>
-  tag?: string; // e.g. kit:ai-game-studio
+  tag?: string; // consent scope: newsletter (default), kits, or kit:<slug>
   class?: string;
 }
 
@@ -18,14 +18,14 @@ const {
   copy = 'No weekly fluff. Only real build notes, benchmarks, and new drops.',
   buttonLabel = 'Subscribe',
   source,
-  tag,
+  tag = 'newsletter',
   class: className,
 } = Astro.props;
 
 // The Worker accepts ^[a-z0-9:_-]{1,64}$ for source and tag.
 const slug = (value: string) => value.toLowerCase().replace(/[^a-z0-9:_-]+/g, '-').slice(0, 64);
 const cleanSource = slug(source);
-const cleanTag = tag ? slug(tag) : undefined;
+const cleanTag = slug(tag);
 const id = `subscribe-${cleanSource.replace(/[^a-z0-9-]/g, '-')}`;
 ---
 
@@ -34,12 +34,12 @@ const id = `subscribe-${cleanSource.replace(/[^a-z0-9-]/g, '-')}`;
   <p class="subscribe-copy">{copy}</p>
   <form class="subscribe-form" method="post" action={`${LIST_API_URL}/subscribe`} data-subscribe>
     <input type="hidden" name="source" value={cleanSource} />
-    {cleanTag && <input type="hidden" name="tag" value={cleanTag} />}
+    <input type="hidden" name="tag" value={cleanTag} />
     <div class="subscribe-trap" aria-hidden="true">
       <label>Company <input type="text" name="company" tabindex="-1" autocomplete="off" /></label>
     </div>
+    <label class="subscribe-label" for={`${id}-email`}>Email address</label>
     <div class="subscribe-row">
-      <label class="sr-only" for={`${id}-email`}>Email address</label>
       <input
         class="subscribe-input"
         id={`${id}-email`}

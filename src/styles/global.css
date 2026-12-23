@@ -15,6 +15,8 @@
   --muted: #5a647f;
   --line: #ddd5c7;
   --line-strong: #cfc5b3;
+  /* Form field edge: >= 3:1 against --surface and --bg. */
+  --input-line: #857b68;
   --accent: #0a3fd8;
   --accent-soft: rgba(10, 63, 216, 0.07);
   --chip: rgba(17, 22, 43, 0.055);
@@ -37,6 +39,7 @@
   --muted: rgba(243, 235, 216, 0.72);
   --line: rgba(243, 235, 216, 0.13);
   --line-strong: rgba(243, 235, 216, 0.22);
+  --input-line: rgba(243, 235, 216, 0.45);
   --accent: #5b86ff;
   --accent-soft: rgba(91, 134, 255, 0.11);
   --chip: rgba(243, 235, 216, 0.07);
@@ -1144,6 +1147,18 @@ html:not(.js) .rows {
   margin-top: 16px;
 }
 
+.subscribe-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
 .subscribe-row {
   display: flex;
   gap: 8px;
@@ -1154,7 +1169,7 @@ html:not(.js) .rows {
   min-width: 0;
   height: 42px;
   padding: 0 14px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid var(--input-line);
   border-radius: 8px;
   background: var(--bg);
   color: var(--ink);
@@ -1163,8 +1178,9 @@ html:not(.js) .rows {
 }
 
 .subscribe-input::placeholder {
+  /* --muted on --bg is 5.5:1 in light mode; keep it fully opaque. */
   color: var(--muted);
-  opacity: 0.8;
+  opacity: 1;
 }
 
 .subscribe-input:focus {

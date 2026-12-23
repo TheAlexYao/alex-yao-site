@@ -1,5 +1,7 @@
-// alexyao.me email list: double opt-in signup, one-click unsubscribe, and a
-// small authenticated admin API for stats and broadcasts.
+// alexyao.me email list: double opt-in signup, link-scanner-safe confirm and
+// unsubscribe (GET shows a page, POST changes state), RFC 8058 one-click
+// unsubscribe, and a small authenticated admin API for stats and resumable
+// broadcasts.
 // Runtime: Cloudflare Workers + D1 + Resend. No npm dependencies.
 
 import {
@@ -7,15 +9,18 @@ import {
   broadcastEmail,
   confirmEmail,
   page,
+  scopeLabel,
   sendBatch,
   sendEmail,
   unsubscribeUrl,
   welcomeEmail,
   type BroadcastContent,
 } from './email';
-import type { Env, ExecutionContext, SubscriberRow } from './types';
+import type { D1PreparedStatement, Env, ExecutionContext, SubscriberRow } from './types';
 import {
   BROADCAST_SLUG_RE,
+  KITS_TAG,
+  NEWSLETTER_TAG,
   TOKEN_RE,
   allowedOrigins,
   corsHeaders,
@@ -39,11 +44,16 @@ export const LIMITS = {
   ip: { max: 5, windowSec: 15 * 60 },
   email: { max: 3, windowSec: 60 * 60 },
 } as const;
-const BATCH_SIZE = 100; // Resend batch limit
-// Free Workers allow 50 subrequests per request; keep headroom for D1 and retries.
-const MAX_BATCHES = 45;
+/** Confirmation emails per UTC day unless DAILY_CONFIRM_CAP says otherwise. Resend free allows 100/day in all. */
+export const DEFAULT_DAILY_CONFIRM_CAP = 60;
+export const BATCH_SIZE = 100; // Resend batch limit
+// Each batch costs one Resend call and two D1 calls. Ten batches keep one
+// request well under the free-plan limits of 50 subrequests and 50 D1 queries.
+// Larger lists finish over several calls: the send resumes where it stopped.
+export const MAX_BATCHES = 10;
 
 const CHECK_EMAIL = 'Check your inbox to confirm your email.';
+const PAUSED = 'Signups are paused for today. Try again tomorrow.';
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -82,11 +92,16 @@ async function route(request: Request, url: URL, env: Env, ctx: ExecutionContext
   const { pathname } = url;
   const method = request.method;
 
-  if (pathname === '/health') return method === 'GET' || method === 'HEAD' ? json({ ok: true }) : notAllowed();
+  if (pathname === '/health') return method === 'GET' || method === 'HEAD' ? health(env, method) : notAllowed();
   if (pathname === '/subscribe') return method === 'POST' ? subscribe(request, env, ctx, origin) : notAllowed();
-  if (pathname === '/confirm') return method === 'GET' ? confirm(url, env) : notAllowed();
+  if (pathname === '/confirm') {
+    if (method === 'GET') return confirmPage(url, env);
+    if (method === 'POST') return confirmSubmit(request, url, env);
+    return notAllowed();
+  }
   if (pathname === '/unsubscribe') {
-    if (method === 'GET' || method === 'POST') return unsubscribe(url, env, method);
+    if (method === 'GET') return unsubscribePage(url, env);
+    if (method === 'POST') return unsubscribeSubmit(request, url, env);
     return notAllowed();
   }
   if (pathname.startsWith('/admin/')) {
@@ -102,6 +117,51 @@ async function route(request: Request, url: URL, env: Env, ctx: ExecutionContext
 }
 
 const notAllowed = () => json({ ok: false, error: 'Method not allowed' }, 405);
+
+// ------------------------------------------------------------------ health
+
+async function health(env: Env, method: string): Promise<Response> {
+  let db = false;
+  try {
+    // Proves the binding works and the current migration (new columns and tables) is applied.
+    await env.DB.prepare('SELECT 1 AS one, pending_tag, welcomed_at FROM subscribers LIMIT 1').first();
+    await env.DB.prepare('SELECT 1 AS one FROM broadcast_deliveries LIMIT 1').first();
+    db = true;
+  } catch (error) {
+    console.error('Health check: D1 query failed', error);
+  }
+  // Booleans only: never echo secret values.
+  const resendKey = Boolean(env.RESEND_API_KEY);
+  const adminToken = Boolean(env.LIST_ADMIN_TOKEN);
+  const res = json({ ok: db && resendKey && adminToken, db, resendKey, adminToken }, db ? 200 : 503);
+  return method === 'HEAD' ? new Response(null, { status: res.status, headers: res.headers }) : res;
+}
+
+// --------------------------------------------------------------- form input
+
+/** Read a POST body as flat string fields: JSON, multipart, or urlencoded (the default, as RFC 8058 senders use). */
+async function readFields(request: Request): Promise<Record<string, string>> {
+  const type = (request.headers.get('Content-Type') ?? '').toLowerCase();
+  const out: Record<string, string> = {};
+  try {
+    if (type.includes('application/json')) {
+      const body: unknown = await request.json();
+      if (body && typeof body === 'object') {
+        for (const [key, value] of Object.entries(body)) if (typeof value === 'string') out[key] = value;
+      }
+    } else if (type.includes('multipart/form-data')) {
+      const form = await request.formData();
+      form.forEach((value, key) => {
+        if (typeof value === 'string') out[key] = value;
+      });
+    } else {
+      new URLSearchParams(await request.text()).forEach((value, key) => (out[key] = value));
+    }
+  } catch {
+    // An unreadable body has no fields.
+  }
+  return out;
+}
 
 // --------------------------------------------------------------- subscribe
 
@@ -137,6 +197,11 @@ async function readSubscribeInput(request: Request): Promise<{ input: SubscribeI
   return null;
 }
 
+export function dailyConfirmCap(env: Env): number {
+  const cap = Number.parseInt(env.DAILY_CONFIRM_CAP ?? '', 10);
+  return Number.isFinite(cap) && cap >= 0 ? cap : DEFAULT_DAILY_CONFIRM_CAP;
+}
+
 async function subscribe(request: Request, env: Env, ctx: ExecutionContext, origin: OriginInfo): Promise<Response> {
   // A browser on a site we do not know: refuse before doing any work.
   if (origin.origin && !origin.allowed) return json({ ok: false, error: 'Origin not allowed' }, 403);
@@ -145,20 +210,23 @@ async function subscribe(request: Request, env: Env, ctx: ExecutionContext, orig
   const isForm = parsed?.isForm ?? false;
   const reply = (status: number, body: { ok: boolean; status?: string; message?: string; error?: string }) =>
     isForm ? formPage(env, status, body) : json(body, status);
+  // Every accepted address gets this exact answer, whatever its state, so the
+  // endpoint never tells anyone whether an address is on the list.
+  const accepted = () => reply(200, { ok: true, status: 'check_email', message: CHECK_EMAIL });
 
   if (!parsed) return reply(400, { ok: false, error: 'Send JSON or a form with an email field.' });
   const { input } = parsed;
 
   // Honeypot: bots fill every field. Pretend it worked and do nothing.
-  if (typeof input.company === 'string' && input.company.trim() !== '') {
-    return reply(200, { ok: true, status: 'check_email', message: CHECK_EMAIL });
-  }
+  if (typeof input.company === 'string' && input.company.trim() !== '') return accepted();
 
   const email = normalizeEmail(input.email);
   if (!email) return reply(400, { ok: false, error: 'That email address does not look right.' });
   const source = optionalSlug(input.source);
-  const tag = optionalSlug(input.tag);
-  if (source === null || tag === null) return reply(400, { ok: false, error: 'Invalid source or tag.' });
+  const requestedTag = optionalSlug(input.tag);
+  if (source === null || requestedTag === null) return reply(400, { ok: false, error: 'Invalid source or tag.' });
+  // No tag means the general newsletter.
+  const tag = requestedTag ?? NEWSLETTER_TAG;
 
   const nowSec = Math.floor(Date.now() / 1000);
   const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
@@ -172,57 +240,70 @@ async function subscribe(request: Request, env: Env, ctx: ExecutionContext, orig
     ctx.waitUntil(env.DB.prepare('DELETE FROM rate_limits WHERE window_start < ?').bind(nowSec - 86400).run().catch(() => undefined));
   }
 
-  const now = nowIso();
+  // Global daily budget for confirmation emails, checked before looking at the
+  // address so a full budget answers every address the same way.
+  const cap = dailyConfirmCap(env);
+  const budgetBucket = `global:confirm:${new Date(nowSec * 1000).toISOString().slice(0, 10)}`;
+  const used = await env.DB.prepare('SELECT count FROM rate_limits WHERE bucket = ?').bind(budgetBucket).first<{ count: number }>();
+  if (Number(used?.count ?? 0) >= cap) return reply(503, { ok: false, error: PAUSED });
+
   const existing = await env.DB.prepare('SELECT * FROM subscribers WHERE email = ?').bind(email).first<SubscriberRow>();
 
-  if (existing?.status === 'active') {
-    const tags = mergeTag(existing.tags_json, tag);
-    if (tags !== existing.tags_json) {
-      await env.DB.prepare('UPDATE subscribers SET tags_json = ? WHERE id = ?').bind(tags, existing.id).run();
-    }
-    return reply(200, { ok: true, status: 'already_active', message: 'You are already on the list. Noted your interest.' });
-  }
+  // The address bounced before: do not send again (repeated bounces hurt delivery for everyone).
+  if (existing?.status === 'bounced') return accepted();
+  // Already active with this scope: nothing to confirm, and no duplicate mail.
+  if (existing?.status === 'active' && parseTags(existing.tags_json).includes(tag)) return accepted();
 
-  if (existing?.status === 'bounced') {
-    // The address bounced before. Answer the same way so nobody can probe the list,
-    // but do not send again: repeated bounces hurt delivery for everyone.
-    return reply(200, { ok: true, status: 'check_email', message: CHECK_EMAIL });
-  }
+  if (!(await hit(env, budgetBucket, cap, 2 * 86400, nowSec))) return reply(503, { ok: false, error: PAUSED });
 
   const confirmToken = randomToken();
   const confirmHash = await sha256Hex(confirmToken);
   const expires = new Date(Date.now() + CONFIRM_TTL_MS).toISOString();
 
-  if (existing) {
-    // pending or unsubscribed: start a fresh confirmation.
+  // Send first. The token is only stored once Resend accepted the email, so a
+  // failed send never replaces a token the reader already has.
+  const confirmUrl = `${env.PUBLIC_BASE_URL}/confirm?token=${encodeURIComponent(confirmToken)}`;
+  const sent = await sendEmail(env, confirmEmail(env, email, confirmUrl, tag));
+  if (!sent.ok) {
+    console.error('Confirm email failed', sent.status);
+    return reply(502, { ok: false, error: 'Could not send the confirmation email. Try again in a minute.' });
+  }
+
+  if (!existing) {
     await env.DB.prepare(
-      `UPDATE subscribers
-         SET status = 'pending', tags_json = ?, confirm_token_hash = ?, confirm_expires_at = ?
-       WHERE id = ?`,
-    )
-      .bind(mergeTag(existing.tags_json, tag), confirmHash, expires, existing.id)
-      .run();
-  } else {
-    await env.DB.prepare(
-      `INSERT INTO subscribers (email, status, source, tags_json, confirm_token_hash, confirm_expires_at, unsub_token, created_at)
-       VALUES (?, 'pending', ?, ?, ?, ?, ?, ?)
+      `INSERT INTO subscribers (email, status, source, tags_json, pending_tag, confirm_token_hash, confirm_expires_at, unsub_token, created_at)
+       VALUES (?, 'pending', ?, '[]', ?, ?, ?, ?, ?)
        ON CONFLICT(email) DO UPDATE SET
-         tags_json = excluded.tags_json,
+         pending_tag = excluded.pending_tag,
          confirm_token_hash = excluded.confirm_token_hash,
          confirm_expires_at = excluded.confirm_expires_at
        WHERE subscribers.status = 'pending'`,
     )
-      .bind(email, source ?? 'site', mergeTag('[]', tag), confirmHash, expires, randomToken(), now)
+      .bind(email, source ?? 'site', tag, confirmHash, expires, randomToken(), nowIso())
+      .run();
+  } else if (existing.status === 'active') {
+    // Stay active on the scopes already confirmed; the new scope waits for POST /confirm.
+    await env.DB.prepare(
+      `UPDATE subscribers SET pending_tag = ?, confirm_token_hash = ?, confirm_expires_at = ?
+        WHERE id = ? AND status = 'active'`,
+    )
+      .bind(tag, confirmHash, expires, existing.id)
+      .run();
+  } else {
+    // pending or unsubscribed: a fresh confirmation. Someone who unsubscribed
+    // starts again with no scopes, so old consent is not revived. The status
+    // guard means a racing confirm that made the row active is never undone.
+    await env.DB.prepare(
+      `UPDATE subscribers
+          SET status = 'pending',
+              tags_json = CASE WHEN status = 'unsubscribed' THEN '[]' ELSE tags_json END,
+              pending_tag = ?, confirm_token_hash = ?, confirm_expires_at = ?
+        WHERE id = ? AND status IN ('pending', 'unsubscribed')`,
+    )
+      .bind(tag, confirmHash, expires, existing.id)
       .run();
   }
-
-  const confirmUrl = `${env.PUBLIC_BASE_URL}/confirm?token=${encodeURIComponent(confirmToken)}`;
-  const sent = await sendEmail(env, confirmEmail(env, email, confirmUrl));
-  if (!sent.ok) {
-    console.error('Confirm email failed', sent.status, JSON.stringify(sent.body));
-    return reply(502, { ok: false, error: 'Could not send the confirmation email. Try again in a minute.' });
-  }
-  return reply(200, { ok: true, status: 'check_email', message: CHECK_EMAIL });
+  return accepted();
 }
 
 /** Count one attempt in a fixed window. Returns false when the bucket is over its limit. */
@@ -241,14 +322,11 @@ async function hit(env: Env, bucket: string, max: number, windowSec: number, now
 
 function formPage(env: Env, status: number, body: { ok: boolean; status?: string; message?: string; error?: string }): Response {
   if (body.ok) {
-    const already = body.status === 'already_active';
     return html(
       page(env, {
-        title: already ? 'Already subscribed' : 'Check your inbox',
-        heading: already ? 'You are already on the list' : 'Check your inbox',
-        body: already
-          ? '<p>Noted your interest. Nothing else to do.</p>'
-          : '<p>I sent you a link to confirm your email. It works for 48 hours.</p><p>No email after a few minutes? Check spam, or try again.</p>',
+        title: 'Check your inbox',
+        heading: 'Check your inbox',
+        body: '<p>If that address needs confirming, a link is on its way. It works for 48 hours.</p><p>No email after a few minutes? Check spam, or try again.</p>',
       }),
       status,
     );
@@ -266,81 +344,123 @@ function formPage(env: Env, status: number, body: { ok: boolean; status?: string
 
 // ----------------------------------------------------------------- confirm
 
-async function confirm(url: URL, env: Env): Promise<Response> {
-  const token = url.searchParams.get('token') ?? '';
-  const expired = () =>
-    html(
-      page(env, {
-        title: 'Link expired',
-        heading: 'This link expired or was already used',
-        body: '<p>Confirm links work once and only for 48 hours. Sign up again on the site and I will send a fresh one.</p>',
-      }),
-      400,
-    );
-  if (!TOKEN_RE.test(token)) return expired();
+function confirmExpired(env: Env): Response {
+  return html(
+    page(env, {
+      title: 'Link expired',
+      heading: 'This link expired or was already used',
+      body: '<p>Confirm links work once and only for 48 hours. Sign up again on the site and I will send a fresh one.</p>',
+    }),
+    400,
+  );
+}
 
+/** Read-only token lookup. Null for malformed, unknown, used, or expired tokens. */
+async function findConfirmRow(env: Env, token: string): Promise<{ row: SubscriberRow; hash: string } | null> {
+  if (!TOKEN_RE.test(token)) return null;
   const hash = await sha256Hex(token);
-  const now = nowIso();
-  const row = await env.DB.prepare('SELECT * FROM subscribers WHERE confirm_token_hash = ? AND confirm_expires_at > ?')
-    .bind(hash, now)
+  const row = await env.DB.prepare(
+    `SELECT * FROM subscribers
+      WHERE confirm_token_hash = ? AND confirm_expires_at > ? AND status IN ('pending', 'active')`,
+  )
+    .bind(hash, nowIso())
     .first<SubscriberRow>();
-  if (!row) return expired();
+  return row ? { row, hash } : null;
+}
 
-  // Single use: the WHERE clause makes a second, racing click change nothing.
+/** GET /confirm: shows a button. Changes nothing, so mail scanners that open links cannot confirm anyone. */
+async function confirmPage(url: URL, env: Env): Promise<Response> {
+  const token = url.searchParams.get('token') ?? '';
+  const found = await findConfirmRow(env, token);
+  if (!found) return confirmExpired(env);
+  return html(
+    page(env, {
+      title: 'Confirm your email',
+      heading: 'One more click',
+      body: `<p>Confirm that you want ${escapeHtml(scopeLabel(found.row.pending_tag))} at this address.</p>`,
+      form: { action: '/confirm', fields: { token }, label: 'Confirm subscription' },
+    }),
+  );
+}
+
+/** POST /confirm: the only place a confirm token is used up and a scope is granted. */
+async function confirmSubmit(request: Request, url: URL, env: Env): Promise<Response> {
+  const fields = await readFields(request);
+  const token = fields.token ?? url.searchParams.get('token') ?? '';
+  const found = await findConfirmRow(env, token);
+  if (!found) return confirmExpired(env);
+  const { row, hash } = found;
+
+  const tag = row.pending_tag ?? NEWSLETTER_TAG;
+  const now = nowIso();
+  // Single use: the hash and expiry in the WHERE clause make a second, racing submit change nothing.
   const result = await env.DB.prepare(
     `UPDATE subscribers
-       SET status = 'active', confirmed_at = ?, confirm_token_hash = NULL, confirm_expires_at = NULL, unsubscribed_at = NULL
-     WHERE id = ? AND confirm_token_hash = ?`,
+        SET status = 'active', tags_json = ?, pending_tag = NULL, confirmed_at = ?,
+            confirm_token_hash = NULL, confirm_expires_at = NULL, unsubscribed_at = NULL
+      WHERE id = ? AND confirm_token_hash = ? AND confirm_expires_at > ? AND status IN ('pending', 'active')`,
   )
-    .bind(now, row.id, hash)
+    .bind(mergeTag(row.tags_json, tag), now, row.id, hash, now)
     .run();
-  if ((result.meta.changes ?? 0) !== 1) return expired();
+  if ((result.meta.changes ?? 0) !== 1) return confirmExpired(env);
 
-  const sent = await sendEmail(env, welcomeEmail(env, row.email, unsubscribeUrl(env, row.unsub_token)), `welcome/${row.id}/${now}`);
-  if (!sent.ok) console.error('Welcome email failed', sent.status, JSON.stringify(sent.body));
+  if (tag !== NEWSLETTER_TAG) {
+    const kits = tag === KITS_TAG;
+    return html(
+      page(env, {
+        title: kits ? 'You are on the kit list' : 'You are on the waitlist',
+        heading: kits ? 'You are on the kit list' : 'You are on the waitlist',
+        body: `<p>Thanks for confirming. You will get ${escapeHtml(scopeLabel(tag))}. Nothing else.</p>`,
+      }),
+    );
+  }
+
+  // Newsletter welcome: claim it first so it goes out at most once per subscriber.
+  let welcomed = false;
+  const claim = await env.DB.prepare('UPDATE subscribers SET welcomed_at = ? WHERE id = ? AND welcomed_at IS NULL').bind(now, row.id).run();
+  if ((claim.meta.changes ?? 0) === 1) {
+    const sent = await sendEmail(env, welcomeEmail(env, row.email, unsubscribeUrl(env, row.unsub_token)), `welcome/${row.id}/${now}`);
+    if (sent.ok) welcomed = true;
+    else {
+      console.error('Welcome email failed', sent.status);
+      await env.DB.prepare('UPDATE subscribers SET welcomed_at = NULL WHERE id = ? AND welcomed_at = ?').bind(row.id, now).run();
+    }
+  }
 
   return html(
     page(env, {
       title: 'You are on the list',
       heading: 'You are on the list',
-      body: '<p>Thanks for confirming. A short welcome note is on its way with three good places to start.</p><p>New field notes, benchmarks, and kit drops will land in your inbox. No weekly fluff.</p>',
+      body: welcomed
+        ? '<p>Thanks for confirming. Check your inbox for a welcome note with three good places to start.</p><p>New field notes, benchmarks, and kit drops will land in your inbox. No weekly fluff.</p>'
+        : '<p>Thanks for confirming. New field notes, benchmarks, and kit drops will land in your inbox. No weekly fluff.</p>',
     }),
   );
 }
 
 // ------------------------------------------------------------- unsubscribe
 
-async function unsubscribe(url: URL, env: Env, method: string): Promise<Response> {
-  const token = url.searchParams.get('token') ?? '';
-  const invalid = () =>
-    method === 'POST'
-      ? json({ ok: false, error: 'Invalid unsubscribe link' }, 400)
-      : html(
-          page(env, {
-            title: 'Link not recognised',
-            heading: 'This unsubscribe link is not valid',
-            body: `<p>Reply to any email from the list, or write to <a href="mailto:${escapeHtml(env.REPLY_TO)}">${escapeHtml(env.REPLY_TO)}</a>, and I will take you off by hand.</p>`,
-          }),
-          400,
-        );
-  if (!TOKEN_RE.test(token)) return invalid();
-
+async function findUnsubRow(env: Env, token: string): Promise<Pick<SubscriberRow, 'id' | 'status'> | null> {
+  if (!TOKEN_RE.test(token)) return null;
   const row = await env.DB.prepare('SELECT id, unsub_token, status FROM subscribers WHERE unsub_token = ?')
     .bind(token)
     .first<Pick<SubscriberRow, 'id' | 'unsub_token' | 'status'>>();
-  if (!row || !(await safeEqual(row.unsub_token, token))) return invalid();
+  if (!row || !(await safeEqual(row.unsub_token, token))) return null;
+  return row;
+}
 
-  if (row.status !== 'unsubscribed') {
-    await env.DB.prepare(
-      `UPDATE subscribers
-         SET status = 'unsubscribed', unsubscribed_at = ?, confirm_token_hash = NULL, confirm_expires_at = NULL
-       WHERE id = ?`,
-    )
-      .bind(nowIso(), row.id)
-      .run();
-  }
+function unsubInvalidPage(env: Env): Response {
+  return html(
+    page(env, {
+      title: 'Link not recognised',
+      heading: 'This unsubscribe link is not valid',
+      body: `<p>Reply to any email from the list, or write to <a href="mailto:${escapeHtml(env.REPLY_TO)}">${escapeHtml(env.REPLY_TO)}</a>, and I will take you off by hand.</p>`,
+    }),
+    400,
+  );
+}
 
-  if (method === 'POST') return json({ ok: true });
+function unsubDonePage(env: Env): Response {
   return html(
     page(env, {
       title: 'Unsubscribed',
@@ -348,6 +468,52 @@ async function unsubscribe(url: URL, env: Env, method: string): Promise<Response
       body: '<p>You will not get any more emails from this list. Changed your mind? Sign up again on the site any time.</p>',
     }),
   );
+}
+
+/** GET /unsubscribe: shows a button. Changes nothing, so link scanners cannot unsubscribe anyone. */
+async function unsubscribePage(url: URL, env: Env): Promise<Response> {
+  const token = url.searchParams.get('token') ?? '';
+  const row = await findUnsubRow(env, token);
+  if (!row) return unsubInvalidPage(env);
+  if (row.status === 'unsubscribed') return unsubDonePage(env);
+  return html(
+    page(env, {
+      title: 'Unsubscribe',
+      heading: 'Unsubscribe from the list?',
+      body: "<p>You will stop getting every email from Alex Yao's list: field notes and any kit waitlists.</p>",
+      form: { action: '/unsubscribe', fields: { token, confirm: '1' }, label: 'Confirm unsubscribe' },
+      button: 'Keep me on the list',
+    }),
+  );
+}
+
+/**
+ * POST /unsubscribe, two ways:
+ *  - RFC 8058 one-click from a mail client: body List-Unsubscribe=One-Click, answers JSON.
+ *  - The button on the GET page: confirm=1, answers with a page.
+ * A bare POST with neither is refused.
+ */
+async function unsubscribeSubmit(request: Request, url: URL, env: Env): Promise<Response> {
+  const fields = await readFields(request);
+  const oneClick = fields['List-Unsubscribe'] === 'One-Click';
+  const browser = fields.confirm === '1';
+  if (!oneClick && !browser) {
+    return json({ ok: false, error: 'Send List-Unsubscribe=One-Click, or use the button on the unsubscribe page.' }, 400);
+  }
+  const token = fields.token ?? url.searchParams.get('token') ?? '';
+  const row = await findUnsubRow(env, token);
+  if (!row) return oneClick ? json({ ok: false, error: 'Invalid unsubscribe link' }, 400) : unsubInvalidPage(env);
+
+  // Bounced rows stay bounced so the address is never mailed again.
+  await env.DB.prepare(
+    `UPDATE subscribers
+        SET status = 'unsubscribed', unsubscribed_at = ?, pending_tag = NULL, confirm_token_hash = NULL, confirm_expires_at = NULL
+      WHERE id = ? AND status IN ('pending', 'active')`,
+  )
+    .bind(nowIso(), row.id)
+    .run();
+
+  return oneClick ? json({ ok: true }) : unsubDonePage(env);
 }
 
 // ------------------------------------------------------------------- admin
@@ -374,7 +540,10 @@ async function stats(env: Env): Promise<Response> {
     env.DB.prepare(
       "SELECT source, COUNT(*) AS n FROM subscribers WHERE status = 'active' GROUP BY source ORDER BY n DESC, source",
     ).all<{ source: string; n: number }>(),
-    env.DB.prepare('SELECT slug, subject, tag_filter, recipient_count, sent_at FROM broadcasts ORDER BY sent_at DESC, id DESC LIMIT 10').all(),
+    env.DB.prepare(
+      `SELECT slug, subject, tag_filter, status, recipient_count, started_at, sent_at
+         FROM broadcasts ORDER BY COALESCE(sent_at, started_at) DESC, id DESC LIMIT 10`,
+    ).all(),
   ]);
   const byStatus: Record<string, number> = {};
   for (const row of statusRows.results) byStatus[row.status] = Number(row.n);
@@ -398,7 +567,8 @@ async function stats(env: Env): Promise<Response> {
 
 interface BroadcastInput extends BroadcastContent {
   slug: string;
-  tag?: string;
+  /** The audience tag, or null for every active subscriber (only with all: true). */
+  audienceTag: string | null;
 }
 
 async function readBroadcast(request: Request): Promise<{ input: BroadcastInput; confirmSend: unknown } | Response> {
@@ -422,30 +592,64 @@ async function readBroadcast(request: Request): Promise<{ input: BroadcastInput;
   }
   const tag = optionalSlug(body.tag);
   if (tag === null) errors.push('tag must match ^[a-z0-9:_-]{1,64}$');
+  if (body.all !== undefined && body.all !== true && body.all !== false) errors.push('all must be true or false');
+  const all = body.all === true;
+  if (all && tag) errors.push('use either tag or all: true, not both');
   if (errors.length) return json({ ok: false, error: errors.join('; ') }, 400);
   return {
-    input: { slug, subject, text, html: typeof body.html === 'string' ? body.html : undefined, tag: tag ?? undefined },
+    input: {
+      slug,
+      subject,
+      text,
+      html: typeof body.html === 'string' ? body.html : undefined,
+      // Without an explicit tag, a broadcast goes to newsletter subscribers only,
+      // never to people who only joined a kit waitlist.
+      audienceTag: all ? null : (tag ?? NEWSLETTER_TAG),
+    },
     confirmSend: body.confirmSend,
   };
 }
 
+const audienceLabel = (tag: string | null) => tag ?? 'all';
+
+// ?1 = audience tag (NULL = every active subscriber), ?2 = broadcast slug.
 const RECIPIENT_WHERE = `status = 'active' AND (?1 IS NULL OR EXISTS (SELECT 1 FROM json_each(subscribers.tags_json) WHERE value = ?1))`;
+const UNSENT_WHERE = `${RECIPIENT_WHERE} AND NOT EXISTS (
+  SELECT 1 FROM broadcast_deliveries d WHERE d.broadcast_slug = ?2 AND d.subscriber_id = subscribers.id AND d.status = 'sent')`;
+
+interface BroadcastRow {
+  slug: string;
+  subject: string;
+  tag_filter: string | null;
+  status: 'sending' | 'sent';
+}
+
+async function countRecipients(env: Env, tag: string | null, slug: string): Promise<{ total: number; remaining: number }> {
+  const [total, remaining] = await Promise.all([
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM subscribers WHERE ${RECIPIENT_WHERE}`).bind(tag).first<{ n: number }>(),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM subscribers WHERE ${UNSENT_WHERE}`).bind(tag, slug).first<{ n: number }>(),
+  ]);
+  return { total: Number(total?.n ?? 0), remaining: Number(remaining?.n ?? 0) };
+}
 
 async function broadcastPreview(request: Request, env: Env): Promise<Response> {
   const parsed = await readBroadcast(request);
   if (parsed instanceof Response) return parsed;
   const { input } = parsed;
-  const [existing, count] = await Promise.all([
-    env.DB.prepare('SELECT id FROM broadcasts WHERE slug = ?').bind(input.slug).first(),
-    env.DB.prepare(`SELECT COUNT(*) AS n FROM subscribers WHERE ${RECIPIENT_WHERE}`).bind(input.tag ?? null).first<{ n: number }>(),
+  const [existing, counts] = await Promise.all([
+    env.DB.prepare('SELECT slug, subject, tag_filter, status FROM broadcasts WHERE slug = ?').bind(input.slug).first<BroadcastRow>(),
+    countRecipients(env, input.audienceTag, input.slug),
   ]);
   const sample = broadcastBodies(input, `${env.PUBLIC_BASE_URL}/unsubscribe?token=PREVIEW`);
   return json({
     ok: true,
-    alreadySent: Boolean(existing),
-    recipientCount: Number(count?.n ?? 0),
+    audience: audienceLabel(input.audienceTag),
+    tag: input.audienceTag,
+    recipientCount: counts.total,
+    remainingCount: counts.remaining,
+    broadcastStatus: existing?.status ?? null,
+    alreadySent: existing?.status === 'sent',
     subject: input.subject,
-    tag: input.tag ?? null,
     previewText: sample.text,
     previewHtml: sample.html,
   });
@@ -456,44 +660,100 @@ async function broadcastSend(request: Request, env: Env): Promise<Response> {
   if (parsed instanceof Response) return parsed;
   if (parsed.confirmSend !== true) return json({ ok: false, error: 'Set confirmSend: true to send.' }, 400);
   const { input } = parsed;
+  const tag = input.audienceTag;
   if (!env.RESEND_API_KEY) return json({ ok: false, error: 'RESEND_API_KEY is not set' }, 503);
 
-  const recipients = await env.DB.prepare(`SELECT id, email, unsub_token FROM subscribers WHERE ${RECIPIENT_WHERE} ORDER BY id`)
-    .bind(input.tag ?? null)
-    .all<Pick<SubscriberRow, 'id' | 'email' | 'unsub_token'>>();
-  const list = recipients.results;
-  if (list.length === 0) {
-    return json({ ok: false, error: 'No active subscribers match. Nothing sent, and the slug is still free.' }, 400);
-  }
-  if (list.length > BATCH_SIZE * MAX_BATCHES) {
-    return json({ ok: false, error: `Too many recipients for one run (${list.length}). Split the send by tag.` }, 413);
-  }
-
-  // Lock the slug first. UNIQUE(slug) makes a second send of the same slug fail here.
-  try {
-    await env.DB.prepare('INSERT INTO broadcasts (slug, subject, tag_filter, recipient_count, sent_at) VALUES (?, ?, ?, 0, ?)')
-      .bind(input.slug, input.subject, input.tag ?? null, nowIso())
-      .run();
-  } catch (error) {
-    if (/UNIQUE/i.test(String(error))) return json({ ok: false, error: `Broadcast "${input.slug}" was already sent.` }, 409);
-    throw error;
+  const existing = await env.DB.prepare('SELECT slug, subject, tag_filter, status FROM broadcasts WHERE slug = ?')
+    .bind(input.slug)
+    .first<BroadcastRow>();
+  if (existing?.status === 'sent') return json({ ok: false, error: `Broadcast "${input.slug}" was already sent.` }, 409);
+  if (existing && (existing.tag_filter !== tag || existing.subject !== input.subject)) {
+    return json(
+      {
+        ok: false,
+        error: `Broadcast "${input.slug}" is part-sent to audience "${audienceLabel(existing.tag_filter)}" with subject "${existing.subject}". Resume it with the same draft.`,
+      },
+      409,
+    );
   }
 
-  let sent = 0;
-  let failed = 0;
-  for (let i = 0; i < list.length; i += BATCH_SIZE) {
-    const chunk = list.slice(i, i + BATCH_SIZE);
-    const emails = chunk.map((row) => broadcastEmail(env, input, row.email, unsubscribeUrl(env, row.unsub_token)));
-    const result = await sendBatch(env, emails, `broadcast/${input.slug}/${i / BATCH_SIZE}`);
-    if (result.ok) sent += chunk.length;
-    else {
-      failed += chunk.length;
-      console.error('Broadcast batch failed', input.slug, i / BATCH_SIZE, result.status, JSON.stringify(result.body));
+  if (!existing) {
+    const { remaining } = await countRecipients(env, tag, input.slug);
+    if (remaining === 0) {
+      return json({ ok: false, error: `No active subscribers in audience "${audienceLabel(tag)}". Nothing sent, and the slug is still free.` }, 400);
+    }
+    // Lock the slug. UNIQUE(slug) makes a second, concurrent first send fail here.
+    try {
+      await env.DB.prepare("INSERT INTO broadcasts (slug, subject, tag_filter, status, recipient_count, started_at) VALUES (?, ?, ?, 'sending', 0, ?)")
+        .bind(input.slug, input.subject, tag, nowIso())
+        .run();
+    } catch (error) {
+      if (/UNIQUE/i.test(String(error))) return json({ ok: false, error: `Broadcast "${input.slug}" is already being sent. Re-run to resume.` }, 409);
+      throw error;
     }
   }
 
-  await env.DB.prepare('UPDATE broadcasts SET recipient_count = ? WHERE slug = ?').bind(sent, input.slug).run();
-  return json({ ok: failed === 0, sent, failed, slug: input.slug });
+  // Each batch re-reads who is still active and not yet sent, so someone who
+  // unsubscribes mid-broadcast is skipped and a resume never sends twice.
+  // The cursor stops a failed batch from being retried within this same call.
+  let sent = 0;
+  let failed = 0;
+  let cursor = 0;
+  for (let batch = 0; batch < MAX_BATCHES; batch++) {
+    const rows = (
+      await env.DB.prepare(`SELECT id, email, unsub_token FROM subscribers WHERE ${UNSENT_WHERE} AND id > ?3 ORDER BY id LIMIT ${BATCH_SIZE}`)
+        .bind(tag, input.slug, cursor)
+        .all<Pick<SubscriberRow, 'id' | 'email' | 'unsub_token'>>()
+    ).results;
+    if (rows.length === 0) break;
+    cursor = rows[rows.length - 1]!.id;
+
+    // Same recipients, same key: if a batch reached Resend but was not recorded, a retry is deduplicated.
+    const ids = rows.map((row) => row.id).sort((a, b) => a - b);
+    const key = `broadcast/${input.slug}/${(await sha256Hex(ids.join(','))).slice(0, 32)}`;
+    const emails = rows.map((row) => broadcastEmail(env, input, row.email, unsubscribeUrl(env, row.unsub_token)));
+    const result = await sendBatch(env, emails, key);
+    const status = result.ok ? 'sent' : 'failed';
+    if (result.ok) sent += rows.length;
+    else {
+      failed += rows.length;
+      console.error('Broadcast batch failed', input.slug, batch, result.status);
+    }
+    const now = nowIso();
+    const statements: D1PreparedStatement[] = rows.map((row) =>
+      env.DB.prepare(
+        `INSERT INTO broadcast_deliveries (broadcast_slug, subscriber_id, status, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT(broadcast_slug, subscriber_id) DO UPDATE SET status = excluded.status, updated_at = excluded.updated_at
+         WHERE broadcast_deliveries.status != 'sent'`,
+      ).bind(input.slug, row.id, status, now),
+    );
+    await env.DB.batch(statements);
+  }
+
+  const [{ remaining }, delivered] = await Promise.all([
+    countRecipients(env, tag, input.slug),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM broadcast_deliveries WHERE broadcast_slug = ? AND status = 'sent'").bind(input.slug).first<{ n: number }>(),
+  ]);
+  const deliveredCount = Number(delivered?.n ?? 0);
+  const done = remaining === 0;
+  if (done) {
+    await env.DB.prepare("UPDATE broadcasts SET status = 'sent', sent_at = ?, recipient_count = ? WHERE slug = ?")
+      .bind(nowIso(), deliveredCount, input.slug)
+      .run();
+  } else {
+    await env.DB.prepare('UPDATE broadcasts SET recipient_count = ? WHERE slug = ?').bind(deliveredCount, input.slug).run();
+  }
+  return json({
+    ok: failed === 0 && done,
+    slug: input.slug,
+    audience: audienceLabel(tag),
+    status: done ? 'sent' : 'sending',
+    resumed: Boolean(existing),
+    sent,
+    failed,
+    remaining,
+    delivered: deliveredCount,
+  });
 }
 
 // Exported for tests.

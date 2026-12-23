@@ -5,6 +5,7 @@ import { Database } from 'bun:sqlite';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import worker from '../src/index';
+import { randomToken } from '../src/util';
 import type { D1Database, D1PreparedStatement, D1Result, Env, ExecutionContext } from '../src/types';
 
 const MIGRATION = readFileSync(join(import.meta.dir, '..', 'migrations', '0001_init.sql'), 'utf8');
@@ -46,6 +47,8 @@ export interface Harness {
   db: Database;
   calls: ResendCall[];
   failNext: (status?: number) => void;
+  /** Runs on every Resend call (0-based index); return a status code to fail that call. */
+  onResend: ((call: ResendCall, index: number) => number | void) | null;
   request: (path: string, init?: RequestInit & { ip?: string }) => Promise<Response>;
   restore: () => void;
 }
@@ -75,7 +78,10 @@ export function setup(overrides: Partial<Env> = {}): Harness {
     const headers: Record<string, string> = {};
     new Headers(init?.headers).forEach((value, key) => (headers[key] = value));
     const body = JSON.parse(String(init?.body ?? 'null'));
-    calls.push({ url, headers, body });
+    const call = { url, headers, body };
+    calls.push(call);
+    const hooked = harness.onResend?.(call, calls.length - 1);
+    if (typeof hooked === 'number') return new Response(JSON.stringify({ message: 'failed' }), { status: hooked });
     if (failStatus !== null) {
       const status = failStatus;
       failStatus = null;
@@ -92,14 +98,16 @@ export function setup(overrides: Partial<Env> = {}): Harness {
     headers.set('CF-Connecting-IP', ip);
     return worker.fetch(new Request(`https://list.ainekolabs.com${path}`, { ...rest, headers }), env, ctx);
   };
-  return {
+  const harness: Harness = {
     env,
     db: d1.raw,
     calls,
     failNext: (status = 500) => (failStatus = status),
+    onResend: null,
     request,
     restore: () => (globalThis.fetch = realFetch),
   };
+  return harness;
 }
 
 export const subscribeJson = (h: Harness, body: Record<string, unknown>, ip?: string) =>
@@ -129,3 +137,30 @@ export const admin = (h: Harness, path: string, body?: unknown, token: string | 
     },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+
+/** POST url-encoded form fields, as a browser form or a mail client's one-click unsubscribe does. */
+export const postForm = (h: Harness, path: string, fields: Record<string, string>) =>
+  h.request(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(fields).toString(),
+  });
+
+/** The confirm button: POST /confirm with the token in the form body. */
+export const confirmPost = (h: Harness, token: string) => postForm(h, '/confirm', { token });
+
+/** Insert active subscribers directly (bypassing rate limits) for broadcast tests. */
+export function seedActive(h: Harness, count: number, tags: string[] = ['newsletter'], prefix = 'seed'): string[] {
+  const emails: string[] = [];
+  const insert = h.db.query(
+    `INSERT INTO subscribers (email, status, source, tags_json, unsub_token, created_at, confirmed_at)
+     VALUES (?, 'active', 'seed', ?, ?, ?, ?)`,
+  );
+  const now = new Date().toISOString();
+  for (let i = 0; i < count; i++) {
+    const email = `${prefix}${i}@example.com`;
+    insert.run(email, JSON.stringify(tags), randomToken(), now, now);
+    emails.push(email);
+  }
+  return emails;
+}

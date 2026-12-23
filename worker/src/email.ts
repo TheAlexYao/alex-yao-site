@@ -88,11 +88,20 @@ ${footerHtml ? `<div style="margin-top:28px;padding-top:16px;border-top:1px soli
 
 // ------------------------------------------------------------ confirm email
 
-export function confirmEmail(env: Env, to: string, confirmUrl: string): OutgoingEmail {
+/** Plain words for what a scope signs someone up for. */
+export function scopeLabel(tag: string | null | undefined): string {
+  if (!tag || tag === 'newsletter') return "Alex Yao's field notes (new essays, benchmarks, and kit drops)";
+  if (tag === 'kits') return 'one short note when a new kit from Alex Yao goes live';
+  if (tag.startsWith('kit:')) return `one note when the ${tag.slice(4).replace(/[-_]+/g, ' ')} kit from Alex Yao goes live`;
+  return `Alex Yao's "${tag}" list`;
+}
+
+export function confirmEmail(env: Env, to: string, confirmUrl: string, tag?: string | null): OutgoingEmail {
+  const asked = `Someone, hopefully you, asked to get ${scopeLabel(tag)} at this address.`;
   const text = [
     'Hi,',
     '',
-    "Someone, hopefully you, asked to get Alex Yao's field notes and kit drops at this address.",
+    asked,
     '',
     'Confirm your email here:',
     confirmUrl,
@@ -105,7 +114,7 @@ export function confirmEmail(env: Env, to: string, confirmUrl: string): Outgoing
   const button = `<p style="margin:8px 0 24px"><a href="${escapeHtml(confirmUrl)}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#0a3fd8;color:#faf7f0;font-weight:600;text-decoration:none">Confirm my email</a></p>`;
   const bodyHtml = [
     '<p style="margin:0 0 16px">Hi,</p>',
-    "<p style=\"margin:0 0 16px\">Someone, hopefully you, asked to get Alex Yao's field notes and kit drops at this address.</p>",
+    `<p style="margin:0 0 16px">${escapeHtml(asked)}</p>`,
     button,
     `<p style="margin:0 0 16px;font-size:14px;color:#5a647f">Or paste this link into your browser:<br><a href="${escapeHtml(confirmUrl)}" style="color:#0a3fd8;word-break:break-all">${escapeHtml(confirmUrl)}</a></p>`,
     '<p style="margin:0 0 16px">The link works for 48 hours. If you did not ask for this, ignore this email and nothing happens.</p>',
@@ -115,7 +124,7 @@ export function confirmEmail(env: Env, to: string, confirmUrl: string): Outgoing
     from: env.FROM_EMAIL,
     to: [to],
     reply_to: env.REPLY_TO,
-    subject: 'Confirm your email for Alex Yao field notes',
+    subject: 'Confirm your email for Alex Yao',
     text,
     html: emailShell(bodyHtml),
   };
@@ -214,9 +223,28 @@ export function broadcastEmail(env: Env, content: BroadcastContent, to: string, 
 
 // --------------------------------------------------------------- web pages
 
-/** A small page in the site's cobalt-and-cream look (dark ink-blue when the reader prefers dark). */
-export function page(env: Env, opts: { title: string; heading: string; body: string; button?: string }): string {
+export interface PageForm {
+  action: string;
+  fields: Record<string, string>;
+  label: string;
+}
+
+/**
+ * A small page in the site's cobalt-and-cream look (dark ink-blue when the reader prefers dark).
+ * With `form`, the primary action is a POST button (so link scanners that only GET change nothing)
+ * and the way back to the site becomes a quiet text link.
+ */
+export function page(env: Env, opts: { title: string; heading: string; body: string; button?: string; form?: PageForm }): string {
   const site = escapeHtml(env.SITE_URL);
+  const actions = opts.form
+    ? `<form method="post" action="${escapeHtml(opts.form.action)}">
+${Object.entries(opts.form.fields)
+  .map(([name, value]) => `<input type="hidden" name="${escapeHtml(name)}" value="${escapeHtml(value)}">`)
+  .join('\n')}
+<button class="button" type="submit">${escapeHtml(opts.form.label)}</button>
+</form>
+<p class="back"><a href="${site}/">${escapeHtml(opts.button ?? 'Back to alexyao.me')}</a></p>`
+    : `<a class="button" href="${site}/">${escapeHtml(opts.button ?? 'Back to alexyao.me')}</a>`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -240,8 +268,9 @@ h1{margin:10px 0 10px;font-size:34px;font-weight:600;line-height:1.1;letter-spac
 p{color:var(--muted);font-size:17px;line-height:1.55}
 p+p{margin-top:10px}
 a{color:var(--accent)}
-.button{display:inline-block;margin-top:22px;padding:12px 20px;border-radius:8px;background:var(--accent);color:var(--on-accent);font-weight:600;text-decoration:none}
+.button{display:inline-block;margin-top:22px;padding:12px 20px;border:0;border-radius:8px;background:var(--accent);color:var(--on-accent);font-family:inherit;font-size:16px;font-weight:600;line-height:1.5;text-decoration:none;cursor:pointer}
 .button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.back{margin-top:16px;font-size:15px}
 </style>
 </head>
 <body>
@@ -250,7 +279,7 @@ a{color:var(--accent)}
 <p class="kicker">Email list</p>
 <h1>${escapeHtml(opts.heading)}</h1>
 ${opts.body}
-<a class="button" href="${site}/">${escapeHtml(opts.button ?? 'Back to alexyao.me')}</a>
+${actions}
 </div></div></main>
 </body>
 </html>`;
