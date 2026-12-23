@@ -1,0 +1,16 @@
+---
+import type { GetStaticPaths } from 'astro';
+import Article from '../../layouts/Article.astro';
+import { isExternal, loadWriting, type Entry } from '../../lib/writing';
+
+export const getStaticPaths = (async () => {
+  const entries = await loadWriting();
+  return entries
+    .filter((entry) => entry.data.section === 'guides' && !isExternal(entry))
+    .map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
+}) satisfies GetStaticPaths;
+
+const { entry } = Astro.props as { entry: Entry };
+---
+
+<Article entry={entry} />

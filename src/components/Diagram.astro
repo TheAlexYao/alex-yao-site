@@ -1,0 +1,123 @@
+---
+// Small cobalt-ink schematics for the feed and article headers.
+// Colours come from CSS (.dg in global.css) so they follow the theme.
+import type { CollectionEntry } from 'astro:content';
+
+type Key = NonNullable<CollectionEntry<'writing'>['data']['diagram']>;
+interface Props {
+  name: Key;
+  id: string; // unique per page, for pattern ids
+  class?: string;
+}
+const { name, id, class: className } = Astro.props;
+const dot = `dg-dot-${id}`;
+const hatch = `dg-hatch-${id}`;
+const H = `url(#${hatch})`;
+---
+
+<svg class:list={['dg', className]} viewBox="0 0 166 98" fill="none" stroke="currentColor" stroke-width="1.24" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+  <defs>
+    <pattern id={dot} width="7" height="7" patternUnits="userSpaceOnUse">
+      <circle cx="3.5" cy="3.5" r=".55" class="dg-grid" stroke="none" />
+    </pattern>
+    <pattern id={hatch} width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(30)">
+      <rect width="3" height="3" class="dg-paper" stroke="none" />
+      <path d="M1 0V3" stroke-width="1.2" />
+    </pattern>
+  </defs>
+  <rect x="2" y="3" width="162" height="91" fill={`url(#${dot})`} stroke="none" />
+  <path opacity=".65" stroke-width="1" d="M2 6h8M6 2v8M156 6h8M160 2v8M2 92h8M6 88v8M156 92h8M160 88v8" />
+
+  {name === 'pipeline' && (
+    <g>
+      <rect x="14" y="33" width="34" height="24" rx="2" fill={H} />
+      <path d="M9 61h44" />
+      <path d="M54 46h16" stroke-dasharray="2.5 2.5" /><path d="m67 43 3.5 3-3.5 3" />
+      <path class="dg-paper" d="m90 30 14 7-14 7-14-7Z" />
+      <path fill={H} d="M76 37v16l14 7V44Z" />
+      <path class="dg-solid" d="M104 37v16l-14 7V44Z" />
+      <circle cx="90" cy="17" r="6" class="dg-paper" /><path d="M90 13.5V17l2.6 1.6" />
+      <path d="M108 46h16" stroke-dasharray="2.5 2.5" /><path d="m121 43 3.5 3-3.5 3" />
+      <rect x="128" y="29" width="26" height="36" rx="2" class="dg-paper" />
+      <path d="M133 37h16M133 43h12M133 49h16" />
+      <rect x="133" y="54" width="5" height="5" class="dg-solid" /><path d="M141 56.5h8" />
+    </g>
+  )}
+
+  {name === 'workspace' && (
+    <g>
+      <rect x="18" y="24" width="19" height="33" rx="3" fill={H} />
+      <path d="M24.5 27.5h6" />
+      <rect x="40" y="50" width="30" height="20" rx="1.5" class="dg-paper" />
+      <path d="M35 73.5h40" />
+      <path d="M38 37C56 18 82 18 101 33" stroke-dasharray="2.5 2.5" />
+      <path d="M72 61C84 66 92 63 101 57" stroke-dasharray="2.5 2.5" />
+      <path d="m97.5 29.6 3.7 3.6-4.8 1.6M97 54.6l4 2.4-3.9 2.5" />
+      <rect x="64.5" y="20.5" width="10" height="8" rx="1" class="dg-solid" />
+      <path d="M66.5 20.5v-2.6a3 3 0 0 1 6 0v2.6" />
+      <rect x="104" y="22" width="46" height="54" rx="2" class="dg-paper" />
+      <rect x="104" y="22" width="46" height="8" rx="2" class="dg-solid" />
+      <path d="M110 39h7M114 46h17M114 53h22M110 60h7M114 67h13" />
+      <rect x="109" y="44" width="3" height="4" class="dg-solid" stroke="none" />
+      <rect x="109" y="51" width="3" height="4" class="dg-solid" stroke="none" />
+      <rect x="109" y="65" width="3" height="4" class="dg-solid" stroke="none" />
+    </g>
+  )}
+
+  {name === 'security' && (
+    <g>
+      {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+        <g>
+          <rect x="17" y={21 + i * 8.6} width="5" height="5" class={i === 3 ? '' : 'dg-solid'} fill={i === 3 ? H : undefined} />
+          <path d={`M26 ${23.5 + i * 8.6}h${[18, 14, 20, 12, 17, 15, 19][i]}`} />
+        </g>
+      ))}
+      <path fill={H} d="M92 18 116 26v20c0 16-11 26-24 32-13-6-24-16-24-32V26Z" />
+      <path class="dg-paper" d="M92 25 110 31v15c0 11.5-8 19-18 24-10-5-18-12.5-18-24V31Z" />
+      <path d="m83.5 47.5 6 6 11.5-13" stroke-width="2.4" />
+      <path class="dg-solid" d="M146 14.5a9 9 0 1 0 0 15.5 7.2 7.2 0 1 1 0-15.5Z" />
+      <path d="M129 50h7M132.5 46.5v7M141 68h5M143.5 65.5v5" />
+      <path d="M131 30C124 33 119 37 117 42" stroke-dasharray="2.5 2.5" />
+    </g>
+  )}
+
+  {name === 'benchmark' && (
+    <g>
+      <g transform="translate(36 64)"><path class="dg-solid" d="M0 10 21 0v13L0 23Z" /><path fill={H} d="M0 10-21 0v13L0 23Z" /><path class="dg-paper" d="M0 10-21 0 0-10 21 0Z" /></g>
+      <g transform="translate(82 48)"><path class="dg-solid" d="M0 10 21 0v27L0 37Z" /><path fill={H} d="M0 10-21 0v27L0 37Z" /><path class="dg-paper" d="M0 10-21 0 0-10 21 0Z" /></g>
+      <g transform="translate(128 32)"><path class="dg-solid" d="M0 10 21 0v42L0 52Z" /><path fill={H} d="M0 10-21 0v42L0 52Z" /><path class="dg-paper" d="M0 10-21 0 0-10 21 0Z" /></g>
+      <path stroke-dasharray="3 2" d="M36 61Q50 8 82 45Q92 1 127 28" />
+      <path class="dg-solid" d="M128 32V5l15 5-15 5Z" />
+    </g>
+  )}
+
+  {name === 'roblox' && (
+    <g>
+      <path stroke-dasharray="2.5 2.5" d="M29 30v39M83 5v40M137 30v39" />
+      <g transform="translate(83 66)"><path class="dg-solid" d="M-54 0 0-24 54 0 0 24Z" /></g>
+      <g transform="translate(83 47)"><path fill={H} d="M-54 0 0-24 54 0 0 24Z" /></g>
+      <g transform="translate(83 28)">
+        <path class="dg-paper" d="M-54 0 0-24 54 0 0 24Z" />
+        <g transform="matrix(1 .4444 -1 .4444 0 -24)" stroke-width=".84">
+          <path d="M9 0v54M0 9h54M18 0v54M0 18h54M27 0v54M0 27h54M36 0v54M0 36h54M45 0v54M0 45h54" />
+          <path class="dg-solid" d="M18 18h18v18H18Z" />
+        </g>
+      </g>
+      <path d="M16 41h7M19.5 37.5v7M143 66h7M146.5 62.5v7" />
+    </g>
+  )}
+
+  {name === 'loop' && (
+    <g>
+      <path d="M83 20a29 29 0 0 1 26.5 40.5" stroke-dasharray="2.5 2.5" />
+      <path d="M98 74a29 29 0 0 1-40.5-12" stroke-dasharray="2.5 2.5" />
+      <path d="M56 46a29 29 0 0 1 17.5-24" stroke-dasharray="2.5 2.5" />
+      <path d="m106 56.5 3.6 4.4 4.3-3.6M61.6 65.6 57 62l-3.3 4.4M70 19.8l4.4 2.3-1.6 4.7" />
+      <circle cx="83" cy="20" r="8" class="dg-solid" />
+      <rect x="104" y="62" width="16" height="16" rx="2" fill={H} />
+      <path class="dg-paper" d="m53 46 9 5-9 5-9-5Z" />
+      <path d="M44 51v6l9 5 9-5v-6" />
+      <path d="M137 22h7M140.5 18.5v7M22 76h7M25.5 72.5v7" />
+    </g>
+  )}
+</svg>

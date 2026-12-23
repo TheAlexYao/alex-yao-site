@@ -1,0 +1,97 @@
+---
+import Diagram from './Diagram.astro';
+import Icon from './Icon.astro';
+import {
+  KIND_LABEL,
+  filterGroups,
+  filterKeys,
+  formatDate,
+  hrefFor,
+  isExternal,
+  isoDay,
+  readingTime,
+  tagLabel,
+  unbreakable,
+  type Entry,
+} from '../lib/writing';
+
+interface Props {
+  entries: Entry[];
+  label: string; // accessible name of the list, e.g. "All writing"
+}
+const { entries, label } = Astro.props;
+const groups = filterGroups(entries);
+---
+
+<section class="feed" data-feed aria-label={label}>
+  <div class="filters" data-filters>
+    <div class="pills" role="group" aria-label="Filter by topic">
+      <button type="button" class="pill" data-filter="all" aria-pressed="true">
+        All <span class="count">{entries.length}</span>
+      </button>
+      {
+        groups.map((group) => (
+          <button type="button" class="pill" data-filter={group.key} aria-pressed="false">
+            {group.label} <span class="count">{group.count}</span>
+          </button>
+        ))
+      }
+    </div>
+    <label class="search">
+      <Icon name="search" size={15} />
+      <span class="sr-only">Search notes</span>
+      <input type="search" placeholder="Search notes..." autocomplete="off" spellcheck="false" data-search />
+      <kbd aria-hidden="true" data-search-hint>/</kbd>
+      <button type="button" class="search-clear" aria-label="Clear search" data-search-clear hidden>
+        <Icon name="close" size={14} />
+      </button>
+    </label>
+  </div>
+
+  <p class="sr-only" aria-live="polite" data-feed-status></p>
+
+  <ol class="rows">
+    {
+      entries.map((entry, i) => {
+        const external = isExternal(entry);
+        const search = [entry.data.title, entry.data.description, ...entry.data.tags.map(tagLabel), KIND_LABEL[entry.data.kind]]
+          .join(' ')
+          .toLowerCase();
+        const firstTag = entry.data.tags[0];
+        return (
+          <li class="row" data-filters={filterKeys(entry).join(' ')} data-search={search}>
+            <article class:list={['entry', { 'has-figure': entry.data.diagram }]}>
+              <div class="entry-text">
+                <p class="meta mono">
+                  <time datetime={isoDay(entry.data.date)}>{formatDate(entry.data.date)}</time>
+                  <i class="sep" aria-hidden="true" />
+                  <span class="read">{readingTime(entry)}</span>
+                  {firstTag && <span class="chip chip-tag">{tagLabel(firstTag)}</span>}
+                  <span class="chip">{KIND_LABEL[entry.data.kind]}</span>
+                  {external && <span class="chip chip-ext">Ext</span>}
+                </p>
+                <h2>
+                  <a href={hrefFor(entry)} {...(external ? { rel: 'noopener' } : {})}>
+                    {unbreakable(entry.data.title)}
+                    {external && <Icon name="arrow-out" size={16} class="ext-icon" />}
+                  </a>
+                </h2>
+                <p class="dek">{entry.data.description}</p>
+              </div>
+              {entry.data.diagram && <Diagram name={entry.data.diagram} id={`f${i}`} class="entry-figure" />}
+            </article>
+          </li>
+        );
+      })
+    }
+  </ol>
+
+  <div class="empty" data-empty hidden>
+    <p>Nothing matches <span data-empty-query></span>.</p>
+    <button type="button" class="pill" data-reset>Show all writing</button>
+  </div>
+</section>
+
+<script>
+  import '../scripts/feed';
+</script>

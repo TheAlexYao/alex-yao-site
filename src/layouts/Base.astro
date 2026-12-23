@@ -1,0 +1,101 @@
+---
+import '../styles/global.css';
+import { DEFAULT_OG, SITE, SITE_NAME, X_HANDLE, absolute } from '../lib/site';
+
+interface Props {
+  title: string; // full <title>
+  description: string;
+  path: string; // canonical path, e.g. /guides/foo/
+  ogTitle?: string;
+  ogImage?: string;
+  ogType?: 'website' | 'article' | 'profile';
+  jsonLd?: Record<string, unknown> | Record<string, unknown>[];
+  published?: Date;
+  modified?: Date;
+  markdownPath?: string; // alternate text/markdown version
+  bodyClass?: string;
+  noindex?: boolean;
+}
+
+const {
+  title,
+  description,
+  path,
+  ogTitle = title,
+  ogImage = DEFAULT_OG,
+  ogType = 'website',
+  jsonLd,
+  published,
+  modified,
+  markdownPath,
+  bodyClass,
+  noindex = false,
+} = Astro.props;
+
+const canonical = absolute(path);
+const image = absolute(ogImage);
+const imageType = image.endsWith('.png') ? 'image/png' : 'image/jpeg';
+// Escape "<" so text in the data can never close the script element.
+const ld = jsonLd ? JSON.stringify(jsonLd).replace(/</g, '\\u003c') : undefined;
+---
+
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>
+      // Before first paint: restore the saved theme (light unless the reader chose dark).
+      (function () {
+        var d = document.documentElement;
+        d.classList.add('js');
+        try {
+          if (localStorage.getItem('theme') === 'dark') d.setAttribute('data-theme', 'dark');
+        } catch (e) {}
+      })();
+    </script>
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="author" content="Alex Yao" />
+    {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
+    <meta name="theme-color" content="#0A3FD8" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/favicon-src.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="alternate" type="application/rss+xml" title="Alex Yao: writing" href="/rss.xml" />
+    {markdownPath && <link rel="alternate" type="text/markdown" href={markdownPath} />}
+
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content={SITE_NAME} />
+    <meta property="og:title" content={ogTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content={image} />
+    <meta property="og:image:type" content={imageType} />
+    <meta property="og:locale" content="en_US" />
+    {published && <meta property="article:published_time" content={published.toISOString()} />}
+    {modified && <meta property="article:modified_time" content={modified.toISOString()} />}
+    {ogType === 'article' && <meta property="article:author" content={SITE} />}
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content={X_HANDLE} />
+    <meta name="twitter:creator" content={X_HANDLE} />
+    <meta name="twitter:title" content={ogTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={image} />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+    />
+    {ld && <script type="application/ld+json" set:html={ld} />}
+  </head>
+  <body class={bodyClass}>
+    <a class="skip" href="#main">Skip to content</a>
+    <slot />
+    <script>
+      import '../scripts/theme';
+    </script>
+  </body>
+</html>

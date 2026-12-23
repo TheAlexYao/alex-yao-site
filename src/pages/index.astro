@@ -1,0 +1,54 @@
+---
+import Base from '../layouts/Base.astro';
+import Masthead from '../components/Masthead.astro';
+import NowShipping from '../components/NowShipping.astro';
+import Feed from '../components/Feed.astro';
+import Footer from '../components/Footer.astro';
+import { BIO_SHORT, EMAIL, SITE, SOCIAL, STUDIOS } from '../lib/site';
+import { loadWriting } from '../lib/writing';
+
+const entries = await loadWriting();
+
+const person = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  '@id': `${SITE}/#person`,
+  name: 'Alex Yao',
+  url: `${SITE}/`,
+  email: `mailto:${EMAIL}`,
+  image: `${SITE}/hero.png`,
+  jobTitle: 'Founder and Lead Instructor',
+  description: BIO_SHORT,
+  alumniOf: { '@type': 'CollegeOrUniversity', name: 'University of California, Berkeley' },
+  knowsAbout: ['AI Agents', 'Multi-Agent Systems', 'Game Development', 'Roblox', 'Claude Code', 'Codex', 'MCP', 'Cognitive Science'],
+  worksFor: STUDIOS.filter((studio) => studio.role === 'Founder').map((studio) => ({
+    '@type': 'Organization',
+    name: studio.name,
+    url: studio.url,
+  })),
+  sameAs: [SOCIAL.x, SOCIAL.github, SOCIAL.linkedin, SOCIAL.twitch, SOCIAL.youtube, ...STUDIOS.map((studio) => studio.url)],
+};
+const website = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'Alex Yao',
+  url: `${SITE}/`,
+  author: { '@id': `${SITE}/#person` },
+};
+---
+
+<Base
+  title="Alex Yao · Field notes on AI-native games and multi-agent studios"
+  description={BIO_SHORT}
+  path="/"
+  ogTitle="Alex Yao"
+  jsonLd={[person, website]}
+  bodyClass="home"
+>
+  <Masthead />
+  <main id="main" class="page">
+    <NowShipping />
+    <Feed entries={entries} label="All writing" />
+  </main>
+  <Footer />
+</Base>

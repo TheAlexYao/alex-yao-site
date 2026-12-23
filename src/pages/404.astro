@@ -1,0 +1,17 @@
+---
+import Base from '../layouts/Base.astro';
+import InnerHeader from '../components/InnerHeader.astro';
+import Footer from '../components/Footer.astro';
+---
+
+<Base title="Not found · Alex Yao" description="This page does not exist." path="/404/" noindex>
+  <InnerHeader />
+  <main id="main" class="page">
+    <div class="page-intro lost">
+      <p class="meta mono">404</p>
+      <h1>This page wandered off.</h1>
+      <p class="dek">The link may be old. Everything published lives on the <a href="/">writing feed</a> and in the <a href="/guides/">guides</a>.</p>
+    </div>
+  </main>
+  <Footer />
+</Base>

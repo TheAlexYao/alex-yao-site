@@ -1,0 +1,13 @@
+---
+import TopBar from './TopBar.astro';
+
+interface Props {
+  current?: 'Writing' | 'Guides' | 'About';
+}
+---
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <TopBar current={Astro.props.current} />
+  </div>
+</header>

@@ -1,7 +1,10 @@
 User-agent: *
 Allow: /
 
-# AI Crawlers
+# AI crawlers. OAI-SearchBot powers ChatGPT search; GPTBot is allowed too.
+User-agent: OAI-SearchBot
+Allow: /
+
 User-agent: GPTBot
 Allow: /
 

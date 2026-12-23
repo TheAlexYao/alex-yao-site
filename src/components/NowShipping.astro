@@ -1,0 +1,20 @@
+---
+import { NOW_SHIPPING } from '../lib/site';
+---
+
+<aside class="shipping mono" aria-label="Now shipping">
+  <span class="shipping-label">Now shipping</span>
+  <ul>
+    {
+      NOW_SHIPPING.map((game) => (
+        <li>
+          <a href={game.url} rel="noopener">
+            <i class="status" aria-hidden="true" />
+            <span class="shipping-name">{game.name}</span>
+            <span class="shipping-note">{game.note}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</aside>

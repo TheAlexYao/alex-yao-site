@@ -1,0 +1,19 @@
+---
+import { FOOTER_LINKS, EMAIL } from '../lib/site';
+---
+
+<footer class="site-footer mono">
+  <nav aria-label="Footer">
+    {
+      FOOTER_LINKS.map((link, i) => (
+        <>
+          {i > 0 && <i aria-hidden="true">·</i>}
+          <a href={link.href} {...(link.label === 'Email' ? { title: EMAIL } : {})}>
+            {link.label === 'Email' ? `Email (${EMAIL})` : link.label}
+          </a>
+        </>
+      ))
+    }
+  </nav>
+  <p class="copyright">© {new Date().getUTCFullYear()} Alex Yao</p>
+</footer>

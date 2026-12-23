@@ -1,0 +1,108 @@
+---
+import Base from '../layouts/Base.astro';
+import InnerHeader from '../components/InnerHeader.astro';
+import Footer from '../components/Footer.astro';
+import { BIO_SHORT, EMAIL, NOW_SHIPPING, SITE, SOCIAL, STUDIOS } from '../lib/site';
+
+const description = 'Alex Yao builds AI-native games and production multi-agent systems. Founder of Aineko Games and Glass Rocket, Lead Instructor at Agent-J+.';
+
+const about = {
+  '@context': 'https://schema.org',
+  '@type': 'AboutPage',
+  name: 'About Alex Yao',
+  url: `${SITE}/about/`,
+  description,
+  mainEntity: {
+    '@type': 'Person',
+    '@id': `${SITE}/#person`,
+    name: 'Alex Yao',
+    url: `${SITE}/`,
+    email: `mailto:${EMAIL}`,
+    description: BIO_SHORT,
+    alumniOf: { '@type': 'CollegeOrUniversity', name: 'University of California, Berkeley' },
+    sameAs: [SOCIAL.x, SOCIAL.github, SOCIAL.linkedin, SOCIAL.twitch, SOCIAL.youtube],
+  },
+};
+
+const links = [
+  { label: 'Email', value: EMAIL, href: `mailto:${EMAIL}` },
+  { label: 'X', value: '@TheAlexYao', href: SOCIAL.x },
+  { label: 'GitHub', value: 'TheAlexYao', href: SOCIAL.github },
+  { label: 'LinkedIn', value: 'thealexyao', href: SOCIAL.linkedin },
+  { label: 'Twitch', value: 'thealexyao', href: SOCIAL.twitch },
+  { label: 'YouTube', value: '@TheAlexYao', href: SOCIAL.youtube },
+];
+---
+
+<Base title="About · Alex Yao" description={description} path="/about/" ogType="profile" markdownPath="/about.md" jsonLd={about}>
+  <InnerHeader current="About" />
+  <main id="main" class="page">
+    <article class="post about">
+      <header class="post-head">
+        <a class="crumb mono" href="/">← All writing</a>
+        <h1>About</h1>
+        <p class="post-dek">
+          I build AI-native games and production multi-agent systems, where agents write real code under human direction.
+        </p>
+        <div class="post-tools mono"><a class="raw" href="/about.md" type="text/markdown">View raw Markdown (.md)</a></div>
+      </header>
+
+      <div class="prose">
+        <p>
+          I studied Cognitive Science at UC Berkeley: how human minds process information and make decisions. I have been
+          building companies and products since 2015 across education, health, music AI, and games. Today I run two game
+          studios, teach builders how to ship production AI systems, and stream builds live in public.
+        </p>
+        <p>
+          Everything I ship is real production code, written by specialized AI agents and directed by a human with high
+          standards for craft. This site is where I write down what holds up once real players and real users show up.
+        </p>
+
+        <h2>Studios and teaching</h2>
+        <dl class="studios">
+          {
+            STUDIOS.map((studio) => (
+              <div>
+                <dt>
+                  <a href={studio.url}>{studio.name}</a>
+                  <span class="mono">{studio.role}</span>
+                </dt>
+                <dd>{studio.note}</dd>
+              </div>
+            ))
+          }
+        </dl>
+
+        <h2>Now shipping</h2>
+        <ul>
+          {NOW_SHIPPING.map((game) => <li><a href={game.url}>{game.name}</a> ({game.note})</li>)}
+        </ul>
+        <p class="note">Glass Rocket counts checked December 22, 2026: Flood a School! has 173K+ visits and the Roblox community has 7,800+ members.</p>
+
+        <h2>Background</h2>
+        <ul>
+          <li>UC Berkeley, BA Cognitive Science</li>
+          <li>Education: co-founded United Technologies for Kids (UTK), with 25+ STEM labs and 10,000+ students in Peru and Colombia</li>
+          <li>Data strategy: consultant for Dr. Andreas Weigend, former Chief Scientist at Amazon</li>
+          <li>Health: co-founded IBDCoach (past)</li>
+          <li>Music AI: Beatlibrary</li>
+          <li>Games: Aineko Games and Glass Rocket</li>
+          <li>Teaching: Lead Instructor at Agent-J+, 1,500+ professionals trained</li>
+        </ul>
+
+        <h2>Links</h2>
+        <dl class="links">
+          {
+            links.map((link) => (
+              <div>
+                <dt class="mono">{link.label}</dt>
+                <dd><a href={link.href} rel={link.label === 'Email' ? undefined : 'me noopener'}>{link.value}</a></dd>
+              </div>
+            ))
+          }
+        </dl>
+      </div>
+    </article>
+  </main>
+  <Footer />
+</Base>

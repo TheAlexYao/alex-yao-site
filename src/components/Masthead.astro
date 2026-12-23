@@ -1,0 +1,32 @@
+---
+import TopBar from './TopBar.astro';
+---
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <TopBar current="Writing" />
+    <div class="hello">
+      <h1>Hi, I'm Alex.</h1>
+      <p>
+        Founder of <a href="https://aineko.cat">Aineko Games</a> and <a href="https://glassrocketgames.com">Glass Rocket</a>.{' '}
+        Lead Instructor at <a href="https://agent-j-plus.com">Agent-J+</a>.<br class="wide-only" />{' '}
+        Long-form field notes on AI-native games, multi-agent studios,<br class="wide-only" />{' '}
+        and what actually survives real players.
+      </p>
+    </div>
+    <div
+      class="cat"
+      data-halftone-cat
+      data-src="/img/cat-serious.jpg"
+      role="img"
+      aria-label="The Aineko cat, drawn as cream halftone dots"
+    >
+      <img src="/img/cat-halftone.svg" alt="" width="300" height="257" decoding="async" />
+      <canvas aria-hidden="true"></canvas>
+    </div>
+  </div>
+</header>
+
+<script>
+  import '../scripts/halftone-cat';
+</script>

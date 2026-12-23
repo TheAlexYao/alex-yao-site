@@ -1,0 +1,94 @@
+---
+import { render } from 'astro:content';
+import Base from './Base.astro';
+import InnerHeader from '../components/InnerHeader.astro';
+import Footer from '../components/Footer.astro';
+import Icon from '../components/Icon.astro';
+import { SITE, absolute, DEFAULT_OG } from '../lib/site';
+import { KIND_LABEL, formatLongDate, isoDay, mdPathFor, pathFor, readingTime, tagKey, tagLabel, unbreakable, type Entry } from '../lib/writing';
+
+interface Props {
+  entry: Entry;
+}
+const { entry } = Astro.props;
+const { Content } = await render(entry);
+const { title, description, date, updated, kind, tags, ogImage, section } = entry.data;
+const path = pathFor(entry);
+const md = mdPathFor(entry);
+const isGuide = section === 'guides';
+
+const article = {
+  '@context': 'https://schema.org',
+  '@type': isGuide ? 'TechArticle' : 'Article',
+  headline: title,
+  description,
+  datePublished: isoDay(date),
+  dateModified: isoDay(updated ?? date),
+  url: absolute(path),
+  mainEntityOfPage: absolute(path),
+  image: absolute(ogImage ?? DEFAULT_OG),
+  keywords: tags.map(tagLabel).join(', ') || undefined,
+  author: { '@type': 'Person', '@id': `${SITE}/#person`, name: 'Alex Yao', url: `${SITE}/` },
+  publisher: { '@type': 'Person', name: 'Alex Yao', url: `${SITE}/` },
+  encoding: { '@type': 'MediaObject', encodingFormat: 'text/markdown', contentUrl: absolute(md) },
+};
+---
+
+<Base
+  title={`${title} · Alex Yao`}
+  description={description}
+  path={path}
+  ogTitle={title}
+  ogImage={ogImage}
+  ogType="article"
+  published={date}
+  modified={updated}
+  markdownPath={md}
+  jsonLd={article}
+  bodyClass="reading"
+>
+  <InnerHeader current={isGuide ? 'Guides' : 'Writing'} />
+  <main id="main" class="page">
+    <article class="post">
+      <header class="post-head">
+        <a class="crumb mono" href={isGuide ? '/guides/' : '/'}>
+          <Icon name="arrow-left" size={13} />
+          {isGuide ? 'All guides' : 'All writing'}
+        </a>
+        <p class="meta mono">
+          <time datetime={isoDay(date)}>{formatLongDate(date)}</time>
+          <i class="sep" aria-hidden="true"></i>
+          <span>{KIND_LABEL[kind]}</span>
+          <i class="sep" aria-hidden="true"></i>
+          <span>{readingTime(entry)}</span>
+          {updated && (
+            <>
+              <i class="sep" aria-hidden="true"></i>
+              <span>Updated <time datetime={isoDay(updated)}>{formatLongDate(updated)}</time></span>
+            </>
+          )}
+        </p>
+        <h1>{unbreakable(title)}</h1>
+        <p class="post-dek">{description}</p>
+        <div class="post-tools mono">
+          {tags.length > 0 && (
+            <ul class="post-tags" aria-label="Tags">
+              {tags.map((tag) => (
+                <li><a class="chip chip-tag" href={`/?topic=${encodeURIComponent(tagKey(tag))}`}>{tagLabel(tag)}</a></li>
+              ))}
+            </ul>
+          )}
+          <a class="raw" href={md} type="text/markdown">View raw Markdown (.md)</a>
+        </div>
+      </header>
+      <div class="prose">
+        <Content />
+      </div>
+    </article>
+  </main>
+  <Footer />
+</Base>
+
+<script>
+  import '../scripts/prose';
+</script>

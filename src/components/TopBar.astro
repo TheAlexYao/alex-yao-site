@@ -1,0 +1,39 @@
+---
+import Icon from './Icon.astro';
+import ThemeToggle from './ThemeToggle.astro';
+import { NAV, SOCIAL } from '../lib/site';
+
+interface Props {
+  current?: 'Writing' | 'Guides' | 'About';
+}
+const { current } = Astro.props;
+---
+
+<div class="bar">
+  <a class="brand" href="/" aria-label="Alex Yao, home">
+    <Icon name="cat" size={26} />
+    <span>alex yao</span>
+  </a>
+  <nav class="nav mono" aria-label="Main">
+    {
+      NAV.map((item) => {
+        const external = item.href.startsWith('http');
+        return (
+          <a
+            href={item.href}
+            aria-current={item.label === current ? 'page' : undefined}
+            {...(external ? { rel: 'noopener' } : {})}
+          >
+            {item.label}
+          </a>
+        );
+      })
+    }
+  </nav>
+  <div class="social">
+    <a href={SOCIAL.x} aria-label="Alex Yao on X" rel="me noopener"><Icon name="x" size={15} /></a>
+    <a href={SOCIAL.github} aria-label="Alex Yao on GitHub" rel="me noopener"><Icon name="github" size={16} /></a>
+    <a href="/rss.xml" aria-label="RSS feed"><Icon name="rss" size={15} /></a>
+    <ThemeToggle />
+  </div>
+</div>
