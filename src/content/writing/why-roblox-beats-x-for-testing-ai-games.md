@@ -6,7 +6,7 @@ kind: build-log
 section: posts
 tags: [roblox, ai-games]
 diagram: roblox
-relatedKit: roblox-drop-playbook
+relatedProduct: roblox-validation-system
 ---
 
 If you want to know whether a game is actually fun, stop judging it by likes on X. Put it on Roblox, buy a small batch of real player traffic, and watch whether strangers stay past minute two.

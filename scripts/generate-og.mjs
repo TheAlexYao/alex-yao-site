@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Generate crisp 1200x630 Open Graph PNGs (default + per-post + per-kit)
+ * Generate crisp 1200x630 Open Graph PNGs (default + per-post + per-product)
  * and matching Cobalt + Cream favicons/apple-touch-icon.
  *
  * Run: bun run og
@@ -124,7 +124,7 @@ function homeCardHtml(catUri) {
       <div class="foot">
         <span><i class="dot"></i>Aineko Games</span>
         <span><i class="dot"></i>Glass Rocket</span>
-        <span><i class="dot"></i>Writing &amp; Kits</span>
+        <span><i class="dot"></i>Writing &amp; Store</span>
       </div>
       <img class="cat" src="${catUri}" alt="">
     </div>
@@ -251,20 +251,20 @@ async function main() {
     console.log(`Generated public/og/${slug}.png`);
   }
 
-  // 3. Per-kit OG images
-  const kitsDir = path.join(ROOT, 'src/content/kits');
-  if (fs.existsSync(kitsDir)) {
-    for (const file of fs.readdirSync(kitsDir).filter((f) => f.endsWith('.md')).sort()) {
+  // 3. Per-product OG images
+  const storeDir = path.join(ROOT, 'src/content/store');
+  if (fs.existsSync(storeDir)) {
+    for (const file of fs.readdirSync(storeDir).filter((f) => f.endsWith('.md')).sort()) {
       const slug = file.replace(/\.md$/, '');
-      const fm = parseFrontmatter(path.join(kitsDir, file));
-      const kicker = fm.status === 'live' ? `KIT · ${fm.price || 'LIVE'}` : 'KIT · WAITLIST';
+      const fm = parseFrontmatter(path.join(storeDir, file));
+      const kicker = fm.status === 'live' ? `STORE · ${fm.price || 'LIVE'}` : 'STORE · WAITLIST';
       const outPath = path.join(OG_DIR, `${slug}.png`);
       renderHtmlToPng(
         articleCardHtml({
           title: fm.title || slug,
           subtitle: fm.tagline || fm.description || '',
           kicker,
-          sectionLabel: 'BUILDER KIT',
+          sectionLabel: 'STUDIO STORE',
           catUri,
         }),
         outPath,

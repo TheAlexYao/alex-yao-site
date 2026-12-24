@@ -15,7 +15,7 @@ export const NAV = [
   { label: 'Writing', href: '/' },
   { label: 'Games', href: 'https://aineko.cat' },
   { label: 'Guides', href: '/guides/' },
-  { label: 'Kits', href: '/kits/' },
+  { label: 'Store', href: '/store/' },
   { label: 'About', href: '/about/' },
 ] as const;
 

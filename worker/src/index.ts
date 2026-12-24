@@ -19,11 +19,13 @@ import {
 import type { D1PreparedStatement, Env, ExecutionContext, SubscriberRow } from './types';
 import {
   BROADCAST_SLUG_RE,
-  KITS_TAG,
   NEWSLETTER_TAG,
+  STORE_TAG,
   TOKEN_RE,
   allowedOrigins,
+  canonicalTag,
   corsHeaders,
+  equivalentTags,
   escapeHtml,
   html,
   json,
@@ -251,8 +253,11 @@ async function subscribe(request: Request, env: Env, ctx: ExecutionContext, orig
 
   // The address bounced before: do not send again (repeated bounces hurt delivery for everyone).
   if (existing?.status === 'bounced') return accepted();
-  // Already active with this scope: nothing to confirm, and no duplicate mail.
-  if (existing?.status === 'active' && parseTags(existing.tags_json).includes(tag)) return accepted();
+  // Already active with this scope (under its current or legacy name): nothing to confirm, and no duplicate mail.
+  if (existing?.status === 'active') {
+    const confirmed = parseTags(existing.tags_json);
+    if (equivalentTags(tag).some((name) => confirmed.includes(name))) return accepted();
+  }
 
   if (!(await hit(env, budgetBucket, cap, 2 * 86400, nowSec))) return reply(503, { ok: false, error: PAUSED });
 
@@ -405,11 +410,11 @@ async function confirmSubmit(request: Request, url: URL, env: Env): Promise<Resp
   if ((result.meta.changes ?? 0) !== 1) return confirmExpired(env);
 
   if (tag !== NEWSLETTER_TAG) {
-    const kits = tag === KITS_TAG;
+    const storeList = canonicalTag(tag) === STORE_TAG;
     return html(
       page(env, {
-        title: kits ? 'You are on the kit list' : 'You are on the waitlist',
-        heading: kits ? 'You are on the kit list' : 'You are on the waitlist',
+        title: storeList ? 'You are on the store list' : 'You are on the waitlist',
+        heading: storeList ? 'You are on the store list' : 'You are on the waitlist',
         body: `<p>Thanks for confirming. You will get ${escapeHtml(scopeLabel(tag))}. Nothing else.</p>`,
       }),
     );
@@ -432,8 +437,8 @@ async function confirmSubmit(request: Request, url: URL, env: Env): Promise<Resp
       title: 'You are on the list',
       heading: 'You are on the list',
       body: welcomed
-        ? '<p>Thanks for confirming. Check your inbox for a welcome note with three good places to start.</p><p>New posts, benchmarks, and kit drops will land in your inbox. No weekly fluff.</p>'
-        : '<p>Thanks for confirming. New posts, benchmarks, and kit drops will land in your inbox. No weekly fluff.</p>',
+        ? '<p>Thanks for confirming. Check your inbox for a welcome note with three good places to start.</p><p>New posts, benchmarks, and releases will land in your inbox. No weekly fluff.</p>'
+        : '<p>Thanks for confirming. New posts, benchmarks, and releases will land in your inbox. No weekly fluff.</p>',
     }),
   );
 }
@@ -480,7 +485,7 @@ async function unsubscribePage(url: URL, env: Env): Promise<Response> {
     page(env, {
       title: 'Unsubscribe',
       heading: 'Unsubscribe from the list?',
-      body: "<p>You will stop getting every email from Alex Yao's list: new posts and any kit waitlists.</p>",
+      body: "<p>You will stop getting every email from Alex Yao's list: new posts, releases, and any waitlists.</p>",
       form: { action: '/unsubscribe', fields: { token, confirm: '1' }, label: 'Confirm unsubscribe' },
       button: 'Keep me on the list',
     }),
@@ -529,14 +534,9 @@ async function checkAdmin(request: Request, env: Env): Promise<Response | null> 
 }
 
 async function stats(env: Env): Promise<Response> {
-  const [statusRows, tagRows, sourceRows, recent] = await Promise.all([
+  const [statusRows, activeTagRows, sourceRows, recent] = await Promise.all([
     env.DB.prepare('SELECT status, COUNT(*) AS n FROM subscribers GROUP BY status').all<{ status: string; n: number }>(),
-    env.DB.prepare(
-      `SELECT j.value AS tag, COUNT(*) AS n
-         FROM subscribers s, json_each(s.tags_json) j
-        WHERE s.status = 'active'
-        GROUP BY j.value ORDER BY n DESC, tag`,
-    ).all<{ tag: string; n: number }>(),
+    env.DB.prepare("SELECT tags_json FROM subscribers WHERE status = 'active'").all<{ tags_json: string }>(),
     env.DB.prepare(
       "SELECT source, COUNT(*) AS n FROM subscribers WHERE status = 'active' GROUP BY source ORDER BY n DESC, source",
     ).all<{ source: string; n: number }>(),
@@ -547,8 +547,15 @@ async function stats(env: Env): Promise<Response> {
   ]);
   const byStatus: Record<string, number> = {};
   for (const row of statusRows.results) byStatus[row.status] = Number(row.n);
+  const tagCounts = new Map<string, number>();
+  for (const row of activeTagRows.results) {
+    const seen = new Set(parseTags(row.tags_json).map(canonicalTag));
+    for (const tag of seen) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
+  }
   const byTag: Record<string, number> = {};
-  for (const row of tagRows.results) byTag[row.tag] = Number(row.n);
+  for (const [tag, n] of [...tagCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) {
+    byTag[tag] = n;
+  }
   const bySource: Record<string, number> = {};
   for (const row of sourceRows.results) bySource[row.source] = Number(row.n);
   const total = Object.values(byStatus).reduce((sum, n) => sum + n, 0);
@@ -603,7 +610,7 @@ async function readBroadcast(request: Request): Promise<{ input: BroadcastInput;
       text,
       html: typeof body.html === 'string' ? body.html : undefined,
       // Without an explicit tag, a broadcast goes to newsletter subscribers only,
-      // never to people who only joined a kit waitlist.
+      // never to people who only joined the store list or a waitlist.
       audienceTag: all ? null : (tag ?? NEWSLETTER_TAG),
     },
     confirmSend: body.confirmSend,
@@ -612,8 +619,11 @@ async function readBroadcast(request: Request): Promise<{ input: BroadcastInput;
 
 const audienceLabel = (tag: string | null) => tag ?? 'all';
 
-// ?1 = audience tag (NULL = every active subscriber), ?2 = broadcast slug.
-const RECIPIENT_WHERE = `status = 'active' AND (?1 IS NULL OR EXISTS (SELECT 1 FROM json_each(subscribers.tags_json) WHERE value = ?1))`;
+/** ?1 below. Includes legacy names, so a store or product send also reaches people who joined as kits or kit:<slug>. */
+const audienceParam = (tag: string | null) => (tag === null ? null : JSON.stringify(equivalentTags(tag)));
+
+// ?1 = JSON array of audience tags (NULL = every active subscriber), ?2 = broadcast slug.
+const RECIPIENT_WHERE = `status = 'active' AND (?1 IS NULL OR EXISTS (SELECT 1 FROM json_each(subscribers.tags_json) WHERE value IN (SELECT value FROM json_each(?1))))`;
 const UNSENT_WHERE = `${RECIPIENT_WHERE} AND NOT EXISTS (
   SELECT 1 FROM broadcast_deliveries d WHERE d.broadcast_slug = ?2 AND d.subscriber_id = subscribers.id AND d.status = 'sent')`;
 
@@ -626,8 +636,8 @@ interface BroadcastRow {
 
 async function countRecipients(env: Env, tag: string | null, slug: string): Promise<{ total: number; remaining: number }> {
   const [total, remaining] = await Promise.all([
-    env.DB.prepare(`SELECT COUNT(*) AS n FROM subscribers WHERE ${RECIPIENT_WHERE}`).bind(tag).first<{ n: number }>(),
-    env.DB.prepare(`SELECT COUNT(*) AS n FROM subscribers WHERE ${UNSENT_WHERE}`).bind(tag, slug).first<{ n: number }>(),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM subscribers WHERE ${RECIPIENT_WHERE}`).bind(audienceParam(tag)).first<{ n: number }>(),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM subscribers WHERE ${UNSENT_WHERE}`).bind(audienceParam(tag), slug).first<{ n: number }>(),
   ]);
   return { total: Number(total?.n ?? 0), remaining: Number(remaining?.n ?? 0) };
 }
@@ -667,7 +677,9 @@ async function broadcastSend(request: Request, env: Env): Promise<Response> {
     .bind(input.slug)
     .first<BroadcastRow>();
   if (existing?.status === 'sent') return json({ ok: false, error: `Broadcast "${input.slug}" was already sent.` }, 409);
-  if (existing && (existing.tag_filter !== tag || existing.subject !== input.subject)) {
+  const existingCanonicalTag = existing?.tag_filter ? canonicalTag(existing.tag_filter) : null;
+  const requestedCanonicalTag = tag ? canonicalTag(tag) : null;
+  if (existing && (existingCanonicalTag !== requestedCanonicalTag || existing.subject !== input.subject)) {
     return json(
       {
         ok: false,
@@ -702,7 +714,7 @@ async function broadcastSend(request: Request, env: Env): Promise<Response> {
   for (let batch = 0; batch < MAX_BATCHES; batch++) {
     const rows = (
       await env.DB.prepare(`SELECT id, email, unsub_token FROM subscribers WHERE ${UNSENT_WHERE} AND id > ?3 ORDER BY id LIMIT ${BATCH_SIZE}`)
-        .bind(tag, input.slug, cursor)
+        .bind(audienceParam(tag), input.slug, cursor)
         .all<Pick<SubscriberRow, 'id' | 'email' | 'unsub_token'>>()
     ).results;
     if (rows.length === 0) break;

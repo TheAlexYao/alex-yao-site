@@ -8,14 +8,14 @@ interface Props {
   heading?: string;
   copy?: string;
   buttonLabel?: string;
-  source: string; // e.g. home, post:<slug>, kit:<slug>
-  tag?: string; // consent scope: newsletter (default), kits, or kit:<slug>
+  source: string; // e.g. home, post:<slug>, product:<slug>
+  tag?: string; // consent scope: newsletter (default), store, or product:<slug>
   class?: string;
 }
 
 const {
-  heading = 'Get new posts and kit drops',
-  copy = 'No weekly fluff. Only real build logs, benchmarks, and new drops.',
+  heading = 'Get new posts and releases',
+  copy = 'No weekly fluff. Only real build logs, benchmarks, and new releases.',
   buttonLabel = 'Subscribe',
   source,
   tag = 'newsletter',

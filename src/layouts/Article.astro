@@ -20,10 +20,10 @@ const path = pathFor(entry);
 const md = mdPathFor(entry);
 const isGuide = section === 'guides';
 
-// Optional pairing with a kit: a quiet one-line link above the signup box.
-const relatedKit = entry.data.relatedKit ? await getEntry('kits', entry.data.relatedKit) : undefined;
-if (entry.data.relatedKit && !relatedKit) {
-  throw new Error(`${entry.id}: relatedKit "${entry.data.relatedKit}" does not match a file in src/content/kits/.`);
+// Optional pairing with a store product: a quiet one-line link above the signup box.
+const relatedProduct = entry.data.relatedProduct ? await getEntry('store', entry.data.relatedProduct) : undefined;
+if (entry.data.relatedProduct && !relatedProduct) {
+  throw new Error(`${entry.id}: relatedProduct "${entry.data.relatedProduct}" does not match a file in src/content/store/.`);
 }
 
 const article = {
@@ -95,12 +95,12 @@ const article = {
       </div>
     </article>
     <aside class="post-end" aria-label="Stay in touch">
-      {relatedKit && (
+      {relatedProduct && (
         <p class="related-line">
-          Pairs with the kit: <a href={`/kits/${relatedKit.id}/`}>{relatedKit.data.title}</a>
+          Pairs with: <a href={`/store/${relatedProduct.id}/`}>{relatedProduct.data.title}</a>
         </p>
       )}
-      <SubscribeBox source={`post:${entry.id}`} tag="newsletter" heading="Get new posts and kit drops" copy="No weekly fluff. Only real build logs, benchmarks, and new drops." />
+      <SubscribeBox source={`post:${entry.id}`} tag="newsletter" heading="Get new posts and releases" copy="No weekly fluff. Only real build logs, benchmarks, and new releases." />
     </aside>
   </main>
   <Footer />

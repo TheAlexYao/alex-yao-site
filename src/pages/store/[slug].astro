@@ -8,29 +8,29 @@ import Footer from '../../components/Footer.astro';
 import Icon from '../../components/Icon.astro';
 import { SITE, absolute } from '../../lib/site';
 import { ogForSlug } from '../../lib/og';
-import { kitMdPath, kitPath, kitStatusLabel, kitTag, loadKits, type Kit } from '../../lib/kits';
+import { productMdPath, productPath, productStatusLabel, productTag, loadStore, type Product } from '../../lib/store';
 import { pathFor, unbreakable } from '../../lib/writing';
 
 export const getStaticPaths = (async () => {
-  const kits = await loadKits();
-  return kits.map((kit) => ({ params: { slug: kit.id }, props: { kit } }));
+  const products = await loadStore();
+  return products.map((product) => ({ params: { slug: product.id }, props: { product } }));
 }) satisfies GetStaticPaths;
 
-const { kit } = Astro.props as { kit: Kit };
-const { Content } = await render(kit);
-const { title, tagline, description, status, price, checkoutUrl, includes, relatedPost } = kit.data;
-const resolvedOg = ogForSlug(kit.id);
-const path = kitPath(kit);
-const md = kitMdPath(kit);
+const { product } = Astro.props as { product: Product };
+const { Content } = await render(product);
+const { title, tagline, description, status, price, checkoutUrl, includes, relatedPost } = product.data;
+const resolvedOg = ogForSlug(product.id);
+const path = productPath(product);
+const md = productMdPath(product);
 const live = status === 'live' && Boolean(checkoutUrl);
 
 const related = relatedPost ? await getEntry('writing', relatedPost) : undefined;
 if (relatedPost && !related) {
-  throw new Error(`kits/${kit.id}: relatedPost "${relatedPost}" does not match a file in src/content/writing/.`);
+  throw new Error(`store/${product.id}: relatedPost "${relatedPost}" does not match a file in src/content/writing/.`);
 }
 
 const amount = price?.match(/\d+(?:\.\d{1,2})?/)?.[0];
-const product = {
+const structuredData = {
   '@context': 'https://schema.org',
   '@type': 'Product',
   name: title,
@@ -51,17 +51,17 @@ const product = {
 };
 ---
 
-<Base title={`${title} · Kits · Alex Yao`} description={description} path={path} ogTitle={title} ogImage={resolvedOg} markdownPath={md} jsonLd={product} bodyClass="reading">
-  <InnerHeader current="Kits" />
+<Base title={`${title} · Store · Alex Yao`} description={description} path={path} ogTitle={title} ogImage={resolvedOg} markdownPath={md} jsonLd={structuredData} bodyClass="reading">
+  <InnerHeader current="Store" />
   <main id="main" class="page">
-    <article class="post kit">
+    <article class="post product">
       <header class="post-head">
-        <a class="crumb mono" href="/kits/">
+        <a class="crumb mono" href="/store/">
           <Icon name="arrow-left" size={13} />
-          All kits
+          All store items
         </a>
         <p class="meta mono">
-          <span class:list={['kit-status', { 'is-live': status === 'live' }]}>{kitStatusLabel(kit)}</span>
+          <span class:list={['product-status', { 'is-live': status === 'live' }]}>{productStatusLabel(product)}</span>
           <i class="sep" aria-hidden="true"></i>
           <span>{includes.length} {includes.length === 1 ? 'item' : 'items'} inside</span>
         </p>
@@ -72,8 +72,8 @@ const product = {
         </div>
       </header>
 
-      <section class="kit-includes" aria-labelledby="kit-includes-title">
-        <h2 class="kit-label mono" id="kit-includes-title">What's inside</h2>
+      <section class="product-includes" aria-labelledby="product-includes-title">
+        <h2 class="product-label mono" id="product-includes-title">What's inside</h2>
         <ul class="checklist">
           {includes.map((item) => (
             <li>
@@ -89,15 +89,15 @@ const product = {
       </div>
     </article>
 
-    <div class="kit-cta">
+    <div class="product-cta">
       {live ? (
-        <a class="button" href={checkoutUrl} rel="noopener">{price ? `Get the kit (${price})` : 'Get the kit'}</a>
+        <a class="button" href={checkoutUrl} rel="noopener">{price ? `Get access (${price})` : 'Get access'}</a>
       ) : (
         <SubscribeBox
-          source={kitTag(kit)}
-          tag={kitTag(kit)}
-          heading="Get notified when this drops"
-          copy="Drop your email and I will send one note the day this goes live."
+          source={productTag(product)}
+          tag={productTag(product)}
+          heading="Get notified when this goes live"
+          copy="Leave your email and I will send one note the day this goes live."
           buttonLabel="Join waitlist"
         />
       )}

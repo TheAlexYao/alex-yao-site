@@ -1,0 +1,65 @@
+---
+import Base from '../../layouts/Base.astro';
+import InnerHeader from '../../components/InnerHeader.astro';
+import Diagram from '../../components/Diagram.astro';
+import SubscribeBox from '../../components/SubscribeBox.astro';
+import Footer from '../../components/Footer.astro';
+import { SITE } from '../../lib/site';
+import { productPath, productStatusLabel, productUrl, loadStore } from '../../lib/store';
+
+const products = await loadStore();
+const description = 'Studio setups, scripts, and operating checklists from the games and agent workflows I write about.';
+
+const collection = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: 'Store · Alex Yao',
+  url: `${SITE}/store/`,
+  description,
+  author: { '@type': 'Person', name: 'Alex Yao', url: `${SITE}/` },
+  hasPart: products.map((product) => ({ '@type': 'CreativeWork', name: product.data.title, url: productUrl(product) })),
+};
+---
+
+<Base title="Store · Alex Yao" description={description} path="/store/" jsonLd={collection}>
+  <InnerHeader current="Store" />
+  <main id="main" class="page">
+    <div class="page-intro">
+      <a class="crumb mono" href="/">← All writing</a>
+      <h1>Store</h1>
+      <p class="dek">{description}</p>
+    </div>
+
+    {
+      products.length > 0 ? (
+        <ol class="rows store-rows" aria-label="Store">
+          {products.map((product, i) => (
+            <li class="row">
+              <article class:list={['entry', { 'has-figure': product.data.diagram }]}>
+                <div class="entry-text">
+                  <p class="meta mono">
+                    <span class:list={['product-status', { 'is-live': product.data.status === 'live' }]}>{productStatusLabel(product)}</span>
+                  </p>
+                  <h2>
+                    <a href={productPath(product)}>{product.data.title}</a>
+                  </h2>
+                  <p class="dek">{product.data.tagline}</p>
+                </div>
+                {product.data.diagram && <Diagram name={product.data.diagram} id={`p${i}`} class="entry-figure" />}
+              </article>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <div class="empty">
+          <p>The first releases are on the way.</p>
+        </div>
+      )
+    }
+
+    <div class="store-end">
+      <SubscribeBox source="store" tag="store" heading="Hear when new releases go live" copy="One short note when a new studio setup or tool goes live. No weekly fluff." buttonLabel="Notify me" />
+    </div>
+  </main>
+  <Footer />
+</Base>

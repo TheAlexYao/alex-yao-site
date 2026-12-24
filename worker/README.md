@@ -21,10 +21,11 @@ It lives apart from the Astro site: the site build never touches this folder, an
 ### Consent scopes (tags)
 
 - `newsletter`: the homepage and article signup boxes (and any signup with no tag).
-- `kits`: the `/kits/` index, "hear when a kit drops".
-- `kit:<slug>`: one kit's waitlist.
+- `store`: the `/store/` index, "hear when new releases go live".
+- `product:<slug>`: one product's waitlist.
+- `kits` and `kit:<slug>`: the names used before `/kits/` became `/store/`. Old rows keep them, and the Worker treats them as `store` and `product:<slug>`, including the three slugs that changed (`RENAMED_PRODUCTS` in `src/util.ts`). A broadcast to `store` or `product:<slug>` reaches them too.
 
-A scope only lands in `tags_json` on `POST /confirm`. Until then it waits in `pending_tag`, so nobody can add a scope to someone else's address. An address that unsubscribes and signs up again starts with no scopes. Broadcasts go to `newsletter` unless the body names another `tag` or sets `all: true`, so kit-waitlist-only readers never get essays they did not ask for.
+A scope only lands in `tags_json` on `POST /confirm`. Until then it waits in `pending_tag`, so nobody can add a scope to someone else's address. An address that unsubscribes and signs up again starts with no scopes. Broadcasts go to `newsletter` unless the body names another `tag` or sets `all: true`, so waitlist-only readers never get essays they did not ask for.
 
 ### Broadcasts
 
@@ -82,7 +83,7 @@ Use the CLI in the repo root (`scripts/list-cli.mjs`):
 ```sh
 export LIST_ADMIN_TOKEN=...            # never printed by the CLI
 bun run list:stats
-bun run list:draft -- <post-slug> [--tag kits | --tag kit:<slug> | --all]   # newsletter by default; writes drafts/broadcasts/<slug>.json and previews
+bun run list:draft -- <post-slug> [--tag store | --tag product:<slug> | --all]   # newsletter by default; writes drafts/broadcasts/<slug>.json and previews
 # edit drafts/broadcasts/<slug>.json by hand
 bun run list:send -- <post-slug> --confirm-send   # prints audience and count first; resumes until done
 ```

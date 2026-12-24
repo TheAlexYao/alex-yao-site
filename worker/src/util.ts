@@ -88,7 +88,35 @@ export function mergeTag(json: string | null | undefined, tag: string | null | u
 
 /** Consent scopes. A signup with no tag is a newsletter signup. */
 export const NEWSLETTER_TAG = 'newsletter';
-export const KITS_TAG = 'kits';
+export const STORE_TAG = 'store';
+export const PRODUCT_PREFIX = 'product:';
+/** Names used before /kits/ became /store/. Subscribers confirmed under them are still in D1. */
+const LEGACY_STORE_TAG = 'kits';
+const LEGACY_PRODUCT_PREFIX = 'kit:';
+/** Products whose slug also changed in the move: old kit slug -> store slug. */
+const RENAMED_PRODUCTS: Record<string, string> = {
+  'ai-game-studio-kit': 'ai-game-studio-setup',
+  'roblox-drop-playbook': 'roblox-validation-system',
+  'personal-agent-os-blueprint': 'personal-agent-os-setup',
+};
+
+/** The current name of a scope: kits -> store, kit:<old slug> -> product:<new slug>. Others are unchanged. */
+export function canonicalTag(tag: string): string {
+  if (tag === LEGACY_STORE_TAG) return STORE_TAG;
+  if (!tag.startsWith(LEGACY_PRODUCT_PREFIX)) return tag;
+  const slug = tag.slice(LEGACY_PRODUCT_PREFIX.length);
+  return PRODUCT_PREFIX + (Object.hasOwn(RENAMED_PRODUCTS, slug) ? RENAMED_PRODUCTS[slug] : slug);
+}
+
+/** Every stored spelling of the same scope, current name first. */
+export function equivalentTags(tag: string): string[] {
+  const current = canonicalTag(tag);
+  if (current === STORE_TAG) return [STORE_TAG, LEGACY_STORE_TAG];
+  if (!current.startsWith(PRODUCT_PREFIX)) return [current];
+  const slug = current.slice(PRODUCT_PREFIX.length);
+  const oldSlugs = Object.keys(RENAMED_PRODUCTS).filter((old) => RENAMED_PRODUCTS[old] === slug);
+  return [current, ...[slug, ...oldSlugs].map((name) => LEGACY_PRODUCT_PREFIX + name)];
+}
 
 // ------------------------------------------------------------------- HTTP
 

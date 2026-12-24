@@ -5,7 +5,7 @@
 //   bun run list:draft -- <slug> [--tag <tag> | --all]   write drafts/broadcasts/<slug>.json and preview it. Never sends.
 //   bun run list:send  -- <slug> --confirm-send          send drafts/broadcasts/<slug>.json (resumes a part-sent one)
 //
-// Audience: newsletter subscribers by default. --tag kits, --tag kit:<slug>, or --all to change it.
+// Audience: newsletter subscribers by default. --tag store, --tag product:<slug>, or --all to change it.
 //
 // Env: LIST_API_URL (default https://list.ainekolabs.com), LIST_ADMIN_TOKEN (required for API calls).
 // The token is read from the environment and never printed.
@@ -324,7 +324,7 @@ function parseArgs(argv) {
     if (arg === '--') continue; // `bun run list:draft -- <slug>` may pass the separator through
     if (arg === '--tag') {
       const value = argv[i + 1];
-      if (value === undefined || value.startsWith('-')) usage('--tag needs a value, for example --tag kit:ai-game-studio');
+      if (value === undefined || value.startsWith('-')) usage('--tag needs a value, for example --tag product:ai-game-studio-setup');
       if (out.tag !== undefined) usage('--tag given twice.');
       out.tag = value;
       i++;

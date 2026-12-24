@@ -7,7 +7,7 @@ section: posts
 tags: [ai-games, agents]
 diagram: benchmark
 featured: true
-relatedKit: ai-game-studio-kit
+relatedProduct: ai-game-studio-setup
 ---
 
 Working code is only the floor of a good game. You can ask a frontier model to write TypeScript or Luau that compiles on the first try, passes every unit test, and still feels lifeless ten seconds after you pick up the controller.

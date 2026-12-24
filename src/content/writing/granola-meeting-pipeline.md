@@ -6,7 +6,7 @@ kind: guide
 section: guides
 tags: [agents, openclaw]
 diagram: pipeline
-relatedKit: personal-agent-os-blueprint
+relatedProduct: personal-agent-os-setup
 ---
 
 - **Auto-Transcription:** Granola records and transcribes every meeting on Mac

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { sha256Hex } from '../src/util';
+import { scopeLabel } from '../src/email';
+import { canonicalTag, equivalentTags, sha256Hex } from '../src/util';
 import {
   ADMIN_TOKEN,
   SITE_ORIGIN,
@@ -85,7 +86,7 @@ describe('health and CORS', () => {
 
 describe('POST /subscribe', () => {
   test('new address: pending row, scope held as pending_tag, hashed token, confirmation email', async () => {
-    const res = await subscribeJson(h, { email: '  New.Person@Example.COM ', source: 'post:some-essay', tag: 'kit:ai-game-studio' });
+    const res = await subscribeJson(h, { email: '  New.Person@Example.COM ', source: 'post:some-essay', tag: 'product:ai-game-studio' });
     expect(res.status).toBe(200);
     expect(res.headers.get('Access-Control-Allow-Origin')).toBe(SITE_ORIGIN);
     expect(await res.json()).toEqual(CHECK);
@@ -94,7 +95,7 @@ describe('POST /subscribe', () => {
     expect(r.status).toBe('pending');
     expect(r.source).toBe('post:some-essay');
     expect(JSON.parse(r.tags_json)).toEqual([]);
-    expect(r.pending_tag).toBe('kit:ai-game-studio');
+    expect(r.pending_tag).toBe('product:ai-game-studio');
     expect(r.unsub_token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(new Date(r.confirm_expires_at).getTime() - Date.now()).toBeGreaterThan(47 * 3600 * 1000);
 
@@ -105,7 +106,7 @@ describe('POST /subscribe', () => {
     expect(call.body.from).toBe('Alex Yao <notes@alexyao.me>');
     expect(call.body.reply_to).toBe('hi@alexyao.me');
     expect(call.body.to).toEqual(['new.person@example.com']);
-    expect(call.body.text).toContain('ai game studio kit');
+    expect(call.body.text).toContain('the ai game studio from Alex Yao');
     expect(call.body.text).not.toContain('new posts');
     const token = lastConfirmToken(h);
     expect(call.body.text).toContain(`https://list.ainekolabs.com/confirm?token=${token}`);
@@ -178,33 +179,33 @@ describe('POST /subscribe', () => {
   });
 
   test('active subscriber with the same scope: same answer, no new email, nothing changes', async () => {
-    await activate('fan@example.com', 'kit:one');
+    await activate('fan@example.com', 'product:one');
     const before = h.calls.length;
     const snapshot = row(h, 'fan@example.com');
-    const res = await subscribeJson(h, { email: 'fan@example.com', tag: 'kit:one' }, '192.0.2.9');
+    const res = await subscribeJson(h, { email: 'fan@example.com', tag: 'product:one' }, '192.0.2.9');
     expect(await res.json()).toEqual(CHECK);
     expect(h.calls.length).toBe(before);
     expect(row(h, 'fan@example.com')).toEqual(snapshot);
   });
 
   test('active subscriber asking for a new scope: same answer, tag held until POST /confirm', async () => {
-    await activate('fan@example.com', 'kit:one');
-    const res = await subscribeJson(h, { email: 'fan@example.com', tag: 'kit:two' }, '192.0.2.9');
+    await activate('fan@example.com', 'product:one');
+    const res = await subscribeJson(h, { email: 'fan@example.com', tag: 'product:two' }, '192.0.2.9');
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual(CHECK);
     let r = row(h, 'fan@example.com')!;
     expect(r.status).toBe('active');
-    expect(JSON.parse(r.tags_json)).toEqual(['kit:one']);
-    expect(r.pending_tag).toBe('kit:two');
+    expect(JSON.parse(r.tags_json)).toEqual(['product:one']);
+    expect(r.pending_tag).toBe('product:two');
 
     const token = lastConfirmToken(h);
     expect((await h.request(`/confirm?token=${token}`)).status).toBe(200);
-    expect(tagsOf('fan@example.com')).toEqual(['kit:one']); // GET changes nothing
+    expect(tagsOf('fan@example.com')).toEqual(['product:one']); // GET changes nothing
 
     expect((await confirmPost(h, token)).status).toBe(200);
     r = row(h, 'fan@example.com')!;
     expect(r.status).toBe('active');
-    expect(JSON.parse(r.tags_json)).toEqual(['kit:one', 'kit:two']);
+    expect(JSON.parse(r.tags_json)).toEqual(['product:one', 'product:two']);
     expect(r.pending_tag).toBeNull();
     expect(r.confirm_token_hash).toBeNull();
   });
@@ -212,12 +213,12 @@ describe('POST /subscribe', () => {
   test('pending again: fresh token replaces the old one, and the newest scope replaces the old one', async () => {
     await subscribeJson(h, { email: 'twice@example.com' });
     const first = lastConfirmToken(h);
-    await subscribeJson(h, { email: 'twice@example.com', tag: 'kit:x' }, '192.0.2.10');
+    await subscribeJson(h, { email: 'twice@example.com', tag: 'product:x' }, '192.0.2.10');
     const second = lastConfirmToken(h);
     expect(second).not.toBe(first);
     expect((await confirmPost(h, first)).status).toBe(400);
     expect((await confirmPost(h, second)).status).toBe(200);
-    expect(tagsOf('twice@example.com')).toEqual(['kit:x']);
+    expect(tagsOf('twice@example.com')).toEqual(['product:x']);
   });
 
   test('form post without JS gets an HTML page', async () => {
@@ -350,35 +351,35 @@ describe('confirm', () => {
     expect(r.welcomed_at).toBeNull();
   });
 
-  test('kit waitlist confirm: no newsletter welcome; joining the newsletter later sends it once', async () => {
-    await subscribeJson(h, { email: 'kitfan@example.com', tag: 'kit:ai-game-studio' });
+  test('product waitlist confirm: no newsletter welcome; joining the newsletter later sends it once', async () => {
+    await subscribeJson(h, { email: 'waitfan@example.com', tag: 'product:ai-game-studio' });
     const res = await confirmPost(h, lastConfirmToken(h));
     expect(res.status).toBe(200);
     const page = await res.text();
     expect(page).toContain('You are on the waitlist');
     expect(page).not.toContain('new posts');
     expect(welcomeCalls()).toHaveLength(0);
-    expect(tagsOf('kitfan@example.com')).toEqual(['kit:ai-game-studio']);
+    expect(tagsOf('waitfan@example.com')).toEqual(['product:ai-game-studio']);
 
-    await subscribeJson(h, { email: 'kitfan@example.com', tag: 'newsletter' }, '192.0.2.20');
+    await subscribeJson(h, { email: 'waitfan@example.com', tag: 'newsletter' }, '192.0.2.20');
     expect(await (await confirmPost(h, lastConfirmToken(h))).text()).toContain('welcome note');
     expect(welcomeCalls()).toHaveLength(1);
-    expect(tagsOf('kitfan@example.com')).toEqual(['kit:ai-game-studio', 'newsletter']);
+    expect(tagsOf('waitfan@example.com')).toEqual(['product:ai-game-studio', 'newsletter']);
 
     // Unsubscribe and come back: consent starts over, and the welcome is not sent twice.
-    await postForm(h, '/unsubscribe', { token: row(h, 'kitfan@example.com')!.unsub_token, confirm: '1' });
-    await subscribeJson(h, { email: 'kitfan@example.com', tag: 'newsletter' }, '192.0.2.21');
-    expect(tagsOf('kitfan@example.com')).toEqual([]);
+    await postForm(h, '/unsubscribe', { token: row(h, 'waitfan@example.com')!.unsub_token, confirm: '1' });
+    await subscribeJson(h, { email: 'waitfan@example.com', tag: 'newsletter' }, '192.0.2.21');
+    expect(tagsOf('waitfan@example.com')).toEqual([]);
     const back = await (await confirmPost(h, lastConfirmToken(h))).text();
     expect(back).not.toContain('welcome note');
     expect(welcomeCalls()).toHaveLength(1);
-    expect(tagsOf('kitfan@example.com')).toEqual(['newsletter']);
+    expect(tagsOf('waitfan@example.com')).toEqual(['newsletter']);
   });
 
-  test('kits index scope confirms to the kit list', async () => {
-    await subscribeJson(h, { email: 'allkits@example.com', tag: 'kits' });
+  test('store index scope confirms to the store list', async () => {
+    await subscribeJson(h, { email: 'allstore@example.com', tag: 'store' });
     const page = await (await confirmPost(h, lastConfirmToken(h))).text();
-    expect(page).toContain('You are on the kit list');
+    expect(page).toContain('You are on the store list');
     expect(welcomeCalls()).toHaveLength(0);
   });
 
@@ -491,20 +492,20 @@ describe('admin API', () => {
   });
 
   test('stats counts by status, confirmed tag, and source', async () => {
-    await activate('s1@example.com', 'kit:a', '10.0.0.1');
-    await activate('s2@example.com', 'kit:a', '10.0.0.2');
-    await subscribeJson(h, { email: 's3@example.com', tag: 'kit:b' }, '10.0.0.3');
+    await activate('s1@example.com', 'product:a', '10.0.0.1');
+    await activate('s2@example.com', 'product:a', '10.0.0.2');
+    await subscribeJson(h, { email: 's3@example.com', tag: 'product:b' }, '10.0.0.3');
     const res = await admin(h, '/admin/stats');
     expect(res.status).toBe(200);
     const body = (await res.json()) as any;
-    expect(body).toMatchObject({ total: 3, active: 2, pending: 1, unsubscribed: 0, byTag: { 'kit:a': 2 }, bySource: { home: 2 } });
+    expect(body).toMatchObject({ total: 3, active: 2, pending: 1, unsubscribed: 0, byTag: { 'product:a': 2 }, bySource: { home: 2 } });
     expect(body.recentBroadcasts).toEqual([]);
   });
 
-  test('preview: newsletter by default, kit waitlists only by tag, everyone only with all: true', async () => {
+  test('preview: newsletter by default, product waitlists only by tag, everyone only with all: true', async () => {
     await activate('news@example.com', 'newsletter', '10.0.1.1');
-    await activate('kit@example.com', 'kit:a', '10.0.1.2');
-    await subscribeJson(h, { email: 'pending@example.com', tag: 'kit:a' }, '10.0.1.3'); // pending: not counted
+    await activate('wait@example.com', 'product:a', '10.0.1.2');
+    await subscribeJson(h, { email: 'pending@example.com', tag: 'product:a' }, '10.0.1.3'); // pending: not counted
     const callsBefore = h.calls.length;
     const base = { slug: 'first-note', subject: 'Hello', text: 'Body https://www.alexyao.me/' };
 
@@ -513,36 +514,36 @@ describe('admin API', () => {
     expect(news.previewText).toContain('Unsubscribe: https://list.ainekolabs.com/unsubscribe?token=PREVIEW');
     expect(news.previewHtml).toContain('<a href="https://www.alexyao.me/"');
 
-    const kit = (await (await admin(h, '/admin/broadcast/preview', { ...base, tag: 'kit:a' })).json()) as any;
-    expect(kit).toMatchObject({ audience: 'kit:a', recipientCount: 1 });
+    const product = (await (await admin(h, '/admin/broadcast/preview', { ...base, tag: 'product:a' })).json()) as any;
+    expect(product).toMatchObject({ audience: 'product:a', recipientCount: 1 });
     const all = (await (await admin(h, '/admin/broadcast/preview', { ...base, all: true })).json()) as any;
     expect(all).toMatchObject({ audience: 'all', tag: null, recipientCount: 2 });
     expect(h.calls.length).toBe(callsBefore);
 
-    expect((await admin(h, '/admin/broadcast/preview', { ...base, all: true, tag: 'kit:a' })).status).toBe(400);
+    expect((await admin(h, '/admin/broadcast/preview', { ...base, all: true, tag: 'product:a' })).status).toBe(400);
     expect((await admin(h, '/admin/broadcast/preview', { ...base, all: 'yes' })).status).toBe(400);
     expect((await admin(h, '/admin/broadcast/preview', { slug: 'Bad Slug', subject: '', text: '' })).status).toBe(400);
   });
 
-  test('a default send never reaches kit-waitlist-only subscribers; a kit tag send does', async () => {
+  test('a default send never reaches waitlist-only subscribers; a product tag send does', async () => {
     await activate('news@example.com', 'newsletter', '10.0.4.1');
-    await activate('kit@example.com', 'kit:a', '10.0.4.2');
+    await activate('wait@example.com', 'product:a', '10.0.4.2');
     let before = h.calls.length;
     const res = await admin(h, '/admin/broadcast/send', { slug: 'essay-1', subject: 'New essay', text: 'Read it.', confirmSend: true });
     expect(await res.json()).toMatchObject({ ok: true, audience: 'newsletter', sent: 1, status: 'sent' });
     expect((h.calls[before]!.body as any[]).map((e) => e.to[0])).toEqual(['news@example.com']);
 
     before = h.calls.length;
-    const kit = await admin(h, '/admin/broadcast/send', { slug: 'kit-a-live', subject: 'Kit A', text: 'Live.', tag: 'kit:a', confirmSend: true });
-    expect(await kit.json()).toMatchObject({ ok: true, audience: 'kit:a', sent: 1 });
-    expect((h.calls[before]!.body as any[]).map((e) => e.to[0])).toEqual(['kit@example.com']);
+    const product = await admin(h, '/admin/broadcast/send', { slug: 'product-a-live', subject: 'Product A', text: 'Live.', tag: 'product:a', confirmSend: true });
+    expect(await product.json()).toMatchObject({ ok: true, audience: 'product:a', sent: 1 });
+    expect((h.calls[before]!.body as any[]).map((e) => e.to[0])).toEqual(['wait@example.com']);
   });
 
   test('broadcast send: needs confirmSend, sends per-subscriber headers, refuses duplicates', async () => {
-    await activate('c1@example.com', 'kit:a', '10.0.2.1');
-    await activate('c2@example.com', 'kit:a', '10.0.2.2');
+    await activate('c1@example.com', 'product:a', '10.0.2.1');
+    await activate('c2@example.com', 'product:a', '10.0.2.2');
     await activate('c3@example.com', undefined, '10.0.2.3');
-    const payload = { slug: 'kit-a-live', subject: 'Kit A is live', text: 'It is here.', tag: 'kit:a' };
+    const payload = { slug: 'product-a-live', subject: 'Product A is live', text: 'It is here.', tag: 'product:a' };
 
     expect((await admin(h, '/admin/broadcast/send', payload)).status).toBe(400);
     expect((await admin(h, '/admin/broadcast/send', { ...payload, confirmSend: 'true' })).status).toBe(400);
@@ -552,8 +553,8 @@ describe('admin API', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       ok: true,
-      slug: 'kit-a-live',
-      audience: 'kit:a',
+      slug: 'product-a-live',
+      audience: 'product:a',
       status: 'sent',
       resumed: false,
       sent: 2,
@@ -565,7 +566,7 @@ describe('admin API', () => {
     const batch = h.calls.slice(callsBefore);
     expect(batch).toHaveLength(1);
     expect(batch[0]!.url).toBe('https://api.resend.com/emails/batch');
-    expect(batch[0]!.headers['idempotency-key']).toMatch(/^broadcast\/kit-a-live\/[0-9a-f]{32}$/);
+    expect(batch[0]!.headers['idempotency-key']).toMatch(/^broadcast\/product-a-live\/[0-9a-f]{32}$/);
     const emails = batch[0]!.body as any[];
     expect(emails.map((e) => e.to[0]).sort()).toEqual(['c1@example.com', 'c2@example.com']);
     for (const email of emails) {
@@ -575,11 +576,11 @@ describe('admin API', () => {
       expect(email.headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
       expect(email.text).toContain(url);
       expect(email.html).toContain(url);
-      expect(email.subject).toBe('Kit A is live');
+      expect(email.subject).toBe('Product A is live');
     }
 
-    const stored = h.db.query('SELECT * FROM broadcasts WHERE slug = ?').get('kit-a-live') as any;
-    expect(stored).toMatchObject({ recipient_count: 2, tag_filter: 'kit:a', status: 'sent' });
+    const stored = h.db.query('SELECT * FROM broadcasts WHERE slug = ?').get('product-a-live') as any;
+    expect(stored).toMatchObject({ recipient_count: 2, tag_filter: 'product:a', status: 'sent' });
     expect(stored.sent_at).toBeTruthy();
 
     const dup = await admin(h, '/admin/broadcast/send', { ...payload, confirmSend: true });
@@ -590,7 +591,7 @@ describe('admin API', () => {
     expect(preview.alreadySent).toBe(true);
 
     const stats = (await (await admin(h, '/admin/stats')).json()) as any;
-    expect(stats.recentBroadcasts[0]).toMatchObject({ slug: 'kit-a-live', recipient_count: 2, status: 'sent' });
+    expect(stats.recentBroadcasts[0]).toMatchObject({ slug: 'product-a-live', recipient_count: 2, status: 'sent' });
   });
 
   test('a part-failed broadcast resumes without resending to anyone who got it', async () => {
@@ -612,7 +613,7 @@ describe('admin API', () => {
 
     // A different draft cannot hijack the part-sent slug.
     expect((await admin(h, '/admin/broadcast/send', { ...payload, subject: 'Other' })).status).toBe(409);
-    expect((await admin(h, '/admin/broadcast/send', { ...payload, tag: 'kit:a' })).status).toBe(409);
+    expect((await admin(h, '/admin/broadcast/send', { ...payload, tag: 'product:a' })).status).toBe(409);
 
     h.onResend = null;
     const before = h.calls.length;
@@ -664,7 +665,7 @@ describe('admin API', () => {
   });
 
   test('a send with no matching recipients is refused and keeps the slug free', async () => {
-    const res = await admin(h, '/admin/broadcast/send', { slug: 'empty', subject: 'S', text: 'T', tag: 'kit:none', confirmSend: true });
+    const res = await admin(h, '/admin/broadcast/send', { slug: 'empty', subject: 'S', text: 'T', tag: 'product:none', confirmSend: true });
     expect(res.status).toBe(400);
     expect(h.db.query('SELECT COUNT(*) AS n FROM broadcasts').get()).toEqual({ n: 0 });
     expect(h.calls).toHaveLength(0);
@@ -674,5 +675,123 @@ describe('admin API', () => {
     expect((await admin(h, '/admin/stats', undefined, ADMIN_TOKEN.slice(0, -1))).status).toBe(401);
     expect((await admin(h, '/admin/stats', undefined, `${ADMIN_TOKEN}x`)).status).toBe(401);
     expect((await admin(h, '/admin/stats')).status).toBe(200);
+  });
+});
+
+describe('legacy kits and kit:<slug> scopes', () => {
+  const recipients = (call: { body: any }) => (call.body as any[]).map((e) => e.to[0]).sort();
+
+  test('old names map to store names, including the three renamed slugs', () => {
+    expect(canonicalTag('kits')).toBe('store');
+    expect(canonicalTag('kit:ai-game-studio-kit')).toBe('product:ai-game-studio-setup');
+    expect(canonicalTag('kit:roblox-drop-playbook')).toBe('product:roblox-validation-system');
+    expect(canonicalTag('kit:personal-agent-os-blueprint')).toBe('product:personal-agent-os-setup');
+    expect(canonicalTag('kit:other')).toBe('product:other');
+    expect(canonicalTag('kit:constructor')).toBe('product:constructor');
+    for (const tag of ['newsletter', 'store', 'product:other', 'beta']) expect(canonicalTag(tag)).toBe(tag);
+
+    expect(equivalentTags('store')).toEqual(['store', 'kits']);
+    expect(equivalentTags('newsletter')).toEqual(['newsletter']);
+    const setup = ['product:ai-game-studio-setup', 'kit:ai-game-studio-setup', 'kit:ai-game-studio-kit'];
+    expect(equivalentTags('product:ai-game-studio-setup')).toEqual(setup);
+    expect(equivalentTags('kit:ai-game-studio-kit')).toEqual(setup);
+  });
+
+  test('scope wording is the same for old and new names', () => {
+    expect(scopeLabel('kits')).toBe(scopeLabel('store'));
+    expect(scopeLabel('kit:roblox-drop-playbook')).toBe('one note when the roblox validation system from Alex Yao goes live');
+    for (const tag of [null, 'newsletter', 'kits', 'kit:roblox-drop-playbook', 'store']) expect(scopeLabel(tag)).not.toMatch(/\bkits?\b|\bdrops?\b|\u2014/i);
+  });
+
+  test('a confirm link sent before the move still works and shows store wording', async () => {
+    await subscribeJson(h, { email: 'index@example.com', tag: 'kits' }, '10.1.0.1');
+    expect(await (await confirmPost(h, lastConfirmToken(h))).text()).toContain('You are on the store list');
+    expect(tagsOf('index@example.com')).toEqual(['kits']);
+
+    await subscribeJson(h, { email: 'one@example.com', tag: 'kit:ai-game-studio-kit' }, '10.1.0.2');
+    const page = await (await confirmPost(h, lastConfirmToken(h))).text();
+    expect(page).toContain('You are on the waitlist');
+    expect(page).toContain('ai game studio setup');
+    expect(tagsOf('one@example.com')).toEqual(['kit:ai-game-studio-kit']);
+    expect(welcomeCalls()).toHaveLength(0);
+  });
+
+  test('someone confirmed under an old name is not asked to confirm the new one', async () => {
+    await activate('index@example.com', 'kits', '10.1.1.1');
+    await activate('one@example.com', 'kit:ai-game-studio-kit', '10.1.1.2');
+    const before = h.calls.length;
+    expect(await (await subscribeJson(h, { email: 'index@example.com', tag: 'store' }, '10.1.1.3')).json()).toEqual(CHECK);
+    expect(await (await subscribeJson(h, { email: 'one@example.com', tag: 'product:ai-game-studio-setup' }, '10.1.1.4')).json()).toEqual(CHECK);
+    expect(h.calls.length).toBe(before);
+    // A different product is still a new scope.
+    await subscribeJson(h, { email: 'one@example.com', tag: 'product:roblox-validation-system' }, '10.1.1.5');
+    expect(h.calls.length).toBe(before + 1);
+  });
+
+  test('store and product broadcasts reach old and new subscribers once each', async () => {
+    await activate('new-index@example.com', 'store', '10.1.2.1');
+    await activate('old-index@example.com', 'kits', '10.1.2.2');
+    await activate('new-one@example.com', 'product:ai-game-studio-setup', '10.1.2.3');
+    await activate('old-one@example.com', 'kit:ai-game-studio-kit', '10.1.2.4');
+    await activate('other@example.com', 'kit:roblox-drop-playbook', '10.1.2.5');
+    await activate('news@example.com', 'newsletter', '10.1.2.6');
+    h.db.run(`UPDATE subscribers SET tags_json = '["kits","store"]' WHERE email = 'old-index@example.com'`);
+
+    const base = { subject: 'Live', text: 'It is here.', confirmSend: true };
+    const preview = await admin(h, '/admin/broadcast/preview', { ...base, slug: 'store-note', tag: 'store' });
+    expect(await preview.json()).toMatchObject({ audience: 'store', recipientCount: 2, remainingCount: 2 });
+    let before = h.calls.length;
+    const store = await admin(h, '/admin/broadcast/send', { ...base, slug: 'store-note', tag: 'store' });
+    expect(await store.json()).toMatchObject({ ok: true, audience: 'store', sent: 2, status: 'sent' });
+    expect(recipients(h.calls[before]!)).toEqual(['new-index@example.com', 'old-index@example.com']);
+
+    before = h.calls.length;
+    const product = await admin(h, '/admin/broadcast/send', { ...base, slug: 'setup-live', tag: 'product:ai-game-studio-setup' });
+    expect(await product.json()).toMatchObject({ ok: true, sent: 2, status: 'sent' });
+    expect(recipients(h.calls[before]!)).toEqual(['new-one@example.com', 'old-one@example.com']);
+
+    const legacy = await admin(h, '/admin/broadcast/preview', { ...base, slug: 'legacy-name', tag: 'kit:ai-game-studio-kit' });
+    expect(await legacy.json()).toMatchObject({ recipientCount: 2 });
+  });
+
+  test('stats merge legacy and current tags without double-counting subscribers', async () => {
+    await activate('a@example.com', 'kits', '10.1.3.1');
+    await activate('b@example.com', 'store', '10.1.3.2');
+    await activate('c@example.com', 'kit:ai-game-studio-kit', '10.1.3.3');
+    h.db.run(`UPDATE subscribers SET tags_json = '["kits","store"]' WHERE email = 'a@example.com'`);
+
+    const res = await admin(h, '/admin/stats');
+    const body = (await res.json()) as { byTag: Record<string, number> };
+    expect(body.byTag).toEqual({
+      store: 2,
+      'product:ai-game-studio-setup': 1,
+    });
+  });
+
+  test('part-sent broadcast started under a legacy tag resumes under the renamed store tag', async () => {
+    await activate('a@example.com', 'kit:ai-game-studio-kit', '10.1.4.1');
+    await activate('b@example.com', 'product:ai-game-studio-setup', '10.1.4.2');
+    h.db.run(
+      `INSERT INTO broadcasts (slug, subject, tag_filter, status, recipient_count, started_at)
+       VALUES ('setup-launch', 'Setup live', 'kit:ai-game-studio-kit', 'sending', 1, '2026-12-23T00:00:00Z')`,
+    );
+    const subA = row(h, 'a@example.com')!;
+    h.db.run(
+      `INSERT INTO broadcast_deliveries (broadcast_slug, subscriber_id, status, updated_at)
+       VALUES ('setup-launch', ?, 'sent', '2026-12-23T00:00:01Z')`,
+      [subA.id],
+    );
+
+    const before = h.calls.length;
+    const resumed = await admin(h, '/admin/broadcast/send', {
+      slug: 'setup-launch',
+      subject: 'Setup live',
+      text: 'It is live.',
+      tag: 'product:ai-game-studio-setup',
+      confirmSend: true,
+    });
+    expect(resumed.status).toBe(200);
+    expect(await resumed.json()).toMatchObject({ ok: true, sent: 1, remaining: 0, status: 'sent' });
+    expect(recipients(h.calls[before]!)).toEqual(['b@example.com']);
   });
 });

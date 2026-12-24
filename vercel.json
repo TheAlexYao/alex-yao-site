@@ -5,6 +5,23 @@
   "buildCommand": "bun run build",
   "outputDirectory": "dist",
   "cleanUrls": true,
+  "redirects": [
+    { "source": "/kits", "destination": "/store/", "permanent": true },
+    { "source": "/kits/", "destination": "/store/", "permanent": true },
+    { "source": "/kits/ai-game-studio-kit", "destination": "/store/ai-game-studio-setup/", "permanent": true },
+    { "source": "/kits/ai-game-studio-kit/", "destination": "/store/ai-game-studio-setup/", "permanent": true },
+    { "source": "/kits/ai-game-studio-kit.md", "destination": "/store/ai-game-studio-setup.md", "permanent": true },
+    { "source": "/kits/ai-game-studio-kit.md/", "destination": "/store/ai-game-studio-setup.md", "permanent": true },
+    { "source": "/kits/roblox-drop-playbook", "destination": "/store/roblox-validation-system/", "permanent": true },
+    { "source": "/kits/roblox-drop-playbook/", "destination": "/store/roblox-validation-system/", "permanent": true },
+    { "source": "/kits/roblox-drop-playbook.md", "destination": "/store/roblox-validation-system.md", "permanent": true },
+    { "source": "/kits/roblox-drop-playbook.md/", "destination": "/store/roblox-validation-system.md", "permanent": true },
+    { "source": "/kits/personal-agent-os-blueprint", "destination": "/store/personal-agent-os-setup/", "permanent": true },
+    { "source": "/kits/personal-agent-os-blueprint/", "destination": "/store/personal-agent-os-setup/", "permanent": true },
+    { "source": "/kits/personal-agent-os-blueprint.md", "destination": "/store/personal-agent-os-setup.md", "permanent": true },
+    { "source": "/kits/personal-agent-os-blueprint.md/", "destination": "/store/personal-agent-os-setup.md", "permanent": true },
+    { "source": "/kits/:slug", "destination": "/store/:slug/", "permanent": true }
+  ],
   "headers": [
     {
       "source": "/(.*)\\.md",
