@@ -90,7 +90,7 @@ ${footerHtml ? `<div style="margin-top:28px;padding-top:16px;border-top:1px soli
 
 /** Plain words for what a scope signs someone up for. */
 export function scopeLabel(tag: string | null | undefined): string {
-  if (!tag || tag === 'newsletter') return "Alex Yao's field notes (new essays, benchmarks, and kit drops)";
+  if (!tag || tag === 'newsletter') return "Alex Yao's newsletter (new posts, benchmarks, and kit drops)";
   if (tag === 'kits') return 'one short note when a new kit from Alex Yao goes live';
   if (tag.startsWith('kit:')) return `one note when the ${tag.slice(4).replace(/[-_]+/g, ' ')} kit from Alex Yao goes live`;
   return `Alex Yao's "${tag}" list`;
@@ -148,7 +148,7 @@ export function welcomeEmail(env: Env, to: string, unsubUrl: string): OutgoingEm
   const text = [
     'Hi,',
     '',
-    "You're on the list. I send a note when I publish a new field note, a benchmark, or a new kit. No weekly fluff.",
+    "You're on the list. I send a note when I publish a new post, a benchmark, or a new kit. No weekly fluff.",
     '',
     'Three places to start:',
     '',
@@ -168,7 +168,7 @@ export function welcomeEmail(env: Env, to: string, unsubUrl: string): OutgoingEm
     `<a href="${escapeHtml(href)}" style="color:#0a3fd8;text-decoration:underline">${escapeHtml(label)}</a>`;
   const bodyHtml = [
     '<p style="margin:0 0 16px">Hi,</p>',
-    "<p style=\"margin:0 0 16px\">You're on the list. I send a note when I publish a new field note, a benchmark, or a new kit. No weekly fluff.</p>",
+    "<p style=\"margin:0 0 16px\">You're on the list. I send a note when I publish a new post, a benchmark, or a new kit. No weekly fluff.</p>",
     '<p style="margin:0 0 8px;font-weight:600">Three places to start:</p>',
     `<ol style="margin:0 0 20px;padding-left:22px">${essays.map((essay) => `<li style="margin:0 0 6px">${link(essay.url, essay.title)}</li>`).join('')}</ol>`,
     '<p style="margin:0 0 8px;font-weight:600">And two games built this way:</p>',

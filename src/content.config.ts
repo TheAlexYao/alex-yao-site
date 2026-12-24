@@ -6,7 +6,7 @@ import { z } from 'astro/zod';
 // would also turn an empty "date:" into 1 January 1970 without complaint.
 const day = z.union([z.date(), z.iso.date(), z.iso.datetime()]).pipe(z.coerce.date());
 
-export const KINDS = ['essay', 'field-note', 'study-note', 'guide'] as const;
+export const KINDS = ['essay', 'build-log', 'study-note', 'guide'] as const;
 export const DIAGRAMS = ['pipeline', 'security', 'workspace', 'benchmark', 'roblox', 'loop'] as const;
 
 // Everything published lives in src/content/writing/<slug>.md. The file name is

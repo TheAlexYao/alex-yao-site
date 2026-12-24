@@ -432,8 +432,8 @@ async function confirmSubmit(request: Request, url: URL, env: Env): Promise<Resp
       title: 'You are on the list',
       heading: 'You are on the list',
       body: welcomed
-        ? '<p>Thanks for confirming. Check your inbox for a welcome note with three good places to start.</p><p>New field notes, benchmarks, and kit drops will land in your inbox. No weekly fluff.</p>'
-        : '<p>Thanks for confirming. New field notes, benchmarks, and kit drops will land in your inbox. No weekly fluff.</p>',
+        ? '<p>Thanks for confirming. Check your inbox for a welcome note with three good places to start.</p><p>New posts, benchmarks, and kit drops will land in your inbox. No weekly fluff.</p>'
+        : '<p>Thanks for confirming. New posts, benchmarks, and kit drops will land in your inbox. No weekly fluff.</p>',
     }),
   );
 }
@@ -480,7 +480,7 @@ async function unsubscribePage(url: URL, env: Env): Promise<Response> {
     page(env, {
       title: 'Unsubscribe',
       heading: 'Unsubscribe from the list?',
-      body: "<p>You will stop getting every email from Alex Yao's list: field notes and any kit waitlists.</p>",
+      body: "<p>You will stop getting every email from Alex Yao's list: new posts and any kit waitlists.</p>",
       form: { action: '/unsubscribe', fields: { token, confirm: '1' }, label: 'Confirm unsubscribe' },
       button: 'Keep me on the list',
     }),

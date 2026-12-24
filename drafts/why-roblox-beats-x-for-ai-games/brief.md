@@ -1,7 +1,7 @@
 # Brief: Why Roblox Beats X for Testing AI Games
 
 - **Slug:** `why-roblox-beats-x-for-ai-games`
-- **Type:** `field-note` (`section: posts`)
+- **Type:** `build-log` (`section: posts`)
 - **Tags:** `Roblox`, `AI + Games`
 - **Diagram key:** `roblox`
 - **Status:** Seeded from December 2026 transcripts and X bookmarks (ready for `/blog-note outline`)

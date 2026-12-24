@@ -6,7 +6,7 @@ export type Kind = Entry['data']['kind'];
 
 export const KIND_LABEL: Record<Kind, string> = {
   essay: 'Essay',
-  'field-note': 'Field Note',
+  'build-log': 'Build Log',
   'study-note': 'Study Note',
   guide: 'Guide',
 };
@@ -14,7 +14,7 @@ export const KIND_LABEL: Record<Kind, string> = {
 // Filter group for each kind, shown in the feed's filter bar.
 export const KIND_GROUP: Record<Kind, { key: string; label: string }> = {
   essay: { key: 'essays', label: 'Essays' },
-  'field-note': { key: 'field-notes', label: 'Field Notes' },
+  'build-log': { key: 'build-logs', label: 'Build Logs' },
   'study-note': { key: 'study-notes', label: 'Study Notes' },
   guide: { key: 'guides', label: 'Guides' },
 };

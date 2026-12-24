@@ -63,7 +63,7 @@ function parseFrontmatter(filePath) {
 
 const KIND_LABELS = {
   essay: 'ESSAY',
-  'field-note': 'FIELD NOTE',
+  'build-log': 'BUILD LOG',
   'study-note': 'STUDY NOTE',
   guide: 'GUIDE',
 };
@@ -119,7 +119,7 @@ function homeCardHtml(catUri) {
       </div>
       <div class="mid">
         <h1>Hi, I'm Alex.</h1>
-        <p>Field notes on AI-native games, multi-agent studios, and what actually survives real players.</p>
+        <p>Writing on AI-native games, multi-agent studios, and what actually survives real players.</p>
       </div>
       <div class="foot">
         <span><i class="dot"></i>Aineko Games</span>

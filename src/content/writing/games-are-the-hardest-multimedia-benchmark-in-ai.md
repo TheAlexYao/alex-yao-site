@@ -42,7 +42,7 @@ Building across [Aineko Games](https://aineko.cat) ([Ricochet Arena](https://www
 The strongest builders shipping games with AI are breaking Layers 2 through 5 into concrete engineering inputs instead of prompting "make me a fun game."
 
 - **Code-generated motion layers:** [Kevin Ngo's MIT-licensed Handcraft library](https://github.com/kevintngo/handcraft) (highlighted by [@mervikapps](https://x.com/mervikapps/status/2134337153643528236)) ships 64 right- and left-hand animations at 60 FPS generated in code with Astra 6.3, without mocap or manual keyframing. Because finger motion arrives as a separate overlay with contact timings marking the handoff from animation to game physics, you can layer it over an existing character rig without breaking arm inverse kinematics.
-- **Deterministic combat, UI, and player-feedback specs:** Rather than treating game feel as vague polish, builders are encoding dodge lock windows, multi-device mobile UI sweeps, reference catalogs, and player forum reports directly into agent workflows. I collected four of the sharpest December examples in [my field notes on game UIs, boss timing, and collaborative design](/posts/notes-on-15000-game-uis-dodge-timings-and-collaborative-design/).
+- **Deterministic combat, UI, and player-feedback specs:** Rather than treating game feel as vague polish, builders are encoding dodge lock windows, multi-device mobile UI sweeps, reference catalogs, and player forum reports directly into agent workflows. I collected four of the sharpest December examples in [my notes on game UIs, boss timing, and collaborative design](/posts/notes-on-15000-game-uis-dodge-timings-and-collaborative-design/).
 
 ## My 48-hour model stress test
 

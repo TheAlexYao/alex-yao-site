@@ -2,7 +2,7 @@
 title: Why Roblox Beats X for Testing AI Games
 description: Live player data from Flood a School! taught us more about retention than chasing demo clips on X.
 date: 2026-12-22
-kind: field-note
+kind: build-log
 section: posts
 tags: [roblox, ai-games]
 diagram: roblox

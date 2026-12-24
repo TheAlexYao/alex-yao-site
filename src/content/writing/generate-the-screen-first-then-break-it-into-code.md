@@ -2,7 +2,7 @@
 title: Generate the Screen First, Then Break It Into Code
 description: Lock visual direction as an image and taste spec before asking a coding agent to write UI.
 date: 2026-12-22
-kind: field-note
+kind: build-log
 section: posts
 tags: [ai-games, agents]
 diagram: pipeline

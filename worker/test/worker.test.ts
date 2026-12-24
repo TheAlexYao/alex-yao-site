@@ -106,7 +106,7 @@ describe('POST /subscribe', () => {
     expect(call.body.reply_to).toBe('hi@alexyao.me');
     expect(call.body.to).toEqual(['new.person@example.com']);
     expect(call.body.text).toContain('ai game studio kit');
-    expect(call.body.text).not.toContain('field notes');
+    expect(call.body.text).not.toContain('new posts');
     const token = lastConfirmToken(h);
     expect(call.body.text).toContain(`https://list.ainekolabs.com/confirm?token=${token}`);
     // Only the hash is stored.
@@ -118,7 +118,7 @@ describe('POST /subscribe', () => {
   test('no tag means the newsletter scope', async () => {
     await subscribeJson(h, { email: 'plain@example.com' });
     expect(row(h, 'plain@example.com')!.pending_tag).toBe('newsletter');
-    expect(h.calls[0]!.body.text).toContain('field notes');
+    expect(h.calls[0]!.body.text).toContain('new posts');
   });
 
   test('honeypot: fake success, no row, no email', async () => {
@@ -356,7 +356,7 @@ describe('confirm', () => {
     expect(res.status).toBe(200);
     const page = await res.text();
     expect(page).toContain('You are on the waitlist');
-    expect(page).not.toContain('field notes');
+    expect(page).not.toContain('new posts');
     expect(welcomeCalls()).toHaveLength(0);
     expect(tagsOf('kitfan@example.com')).toEqual(['kit:ai-game-studio']);
 

@@ -9,7 +9,7 @@ export const X_HANDLE = '@TheAlexYao';
 export const DEFAULT_OG = '/og-image.png';
 
 export const BIO_SHORT =
-  'Founder of Aineko Games and Glass Rocket. Lead Instructor at Agent-J+. Long-form field notes on AI-native games, multi-agent studios, and what actually survives real players.';
+  'Founder of Aineko Games and Glass Rocket. Lead Instructor at Agent-J+. Writing on AI-native games, multi-agent studios, and what actually survives real players.';
 
 export const NAV = [
   { label: 'Writing', href: '/' },
