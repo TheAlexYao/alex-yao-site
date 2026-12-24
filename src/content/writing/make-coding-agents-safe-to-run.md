@@ -128,9 +128,17 @@ Between July and December 2026, coding agents moved from single-file edits to in
 
 Community agent skills are not passive documentation. They contain instruction files and helper scripts that steer your agent with your local shell permissions. Copying an unvetted skill repo straight into `~/.claude/skills` or `~/.agents/skills` is the agent equivalent of piping an unknown URL straight to `bash`.
 
-I now run every external skill install and update through a private pre-install scanner on the target machine before anything lands in `~/.claude/skills` or `~/.agents/skills`. The scanner inspects every file in the skill directory for hidden shell installers, secret reads, and outbound exfiltration commands before copying anything onto disk.
+I now run every external skill install and update through [Skill Guard](https://github.com/TheAlexYao/skill-guard) on the target machine before anything lands in `~/.claude/skills` or `~/.agents/skills`:
 
-If a check fails or the source is unsupported, the install aborts and leaves the machine untouched. Even without an automated scanner, enforce the same rule by hand: inspect the skill files first and never run a raw installer or manual setup command supplied by an untrusted skill.
+```bash
+# Dry-run scan before anything touches disk
+skill-guard check OWNER/REPO --skill DIRECTORY
+
+# Install globally only after the scan passes
+skill-guard add OWNER/REPO --skill DIRECTORY -g
+```
+
+If a check fails or the source is unsupported, the install aborts and leaves the machine untouched. Never bypass a failed scan by running a raw installer or manual setup command supplied by an untrusted skill.
 
 ### 2. Force headless APIs and CLIs before GUI automation
 
