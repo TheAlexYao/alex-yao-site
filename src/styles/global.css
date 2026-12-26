@@ -710,12 +710,24 @@ html:not(.js) .rows {
   font-size: 17px;
 }
 
-.page-intro.lost {
-  padding: 80px 0 120px;
+.page-intro .dek + .dek {
+  margin-top: 8px;
 }
 
-.page-intro.lost .dek a {
+.page-intro .dek a {
   color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.page-intro .dek a:hover {
+  text-decoration-color: currentColor;
+}
+
+.page-intro.lost {
+  padding: 80px 0 120px;
 }
 
 .crumb {

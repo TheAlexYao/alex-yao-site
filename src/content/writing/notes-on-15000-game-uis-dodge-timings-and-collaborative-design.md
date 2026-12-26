@@ -19,7 +19,7 @@ Those four lessons come from concrete game-dev tools and experiments shared by b
 
 Rishi's sharpest point is why most AI-built browser games feel cheap on load: they look like websites instead of console games. Flat text CTAs, static gradients, and silent clicks signal "browser demo" immediately.
 
-**Studio action:** Pull cohesive genre sets from `opengame-gui` and real motion clips from `GAMEFEELINGS` before writing title screens, menus, or HUD layouts.
+**Studio action:** Pull cohesive genre sets from `opengame-gui` and real motion clips from `GAMEFEELINGS` before writing title screens, menus, or HUD layouts. Then turn the picks into exact colors, type, states, and "Avoid" rules an agent can follow. That second half is what the [Taste Library and Screen-First UI System](/store/taste-library-ui-system/) covers.
 
 ## 2. Test one boss attack across dodge timing, cover, and contact cues (`Rain Hollow`)
 
@@ -65,3 +65,5 @@ Phone Viewport Budget (Roblox Studio):
 Aidan Wolf demonstrated another useful angle on input constraints: asking Claude to port his Quest browser drone shooter (*Phone FPS*) to mobile controls and getting Aim and Fire buttons running on a phone. Seeing the same shooter work on a phone sharpens a useful design test for mixed-reality games: can a viewer tell why a mechanic needs the physical room before the score even appears?
 
 **Studio action:** Pull real player friction from Roblox comments, genre forums, and playtest notes into design briefs before deciding which control tweak to prototype next.
+
+References, replay checks, phone sweeps, and player complaints all need a build loop to plug into. Ours has one agent play, a fresh critic rank the faults, and a separate branch fix them. I am packaging it as the [AI Game Studio Setup](/store/ai-game-studio-setup/).

@@ -15,7 +15,7 @@ X rewards 12-second clips with sharp shaders or an eye-catching prompt story. Ro
 
 ## Test where players already show up
 
-When we started [Glass Rocket](https://glassrocketgames.com), our standalone Roblox studio, the goal was a closed loop between fast agent-built production code and live player behavior.
+When we started [Glass Rocket](https://glassrocketgames.com), the Roblox half of [the two studios I run](/about/), the goal was a closed loop between fast agent-built production code and live player behavior.
 
 Our first live Drop, [Flood a School!](https://www.roblox.com/games/138491724963236/Flood-a-School), hit **70,164 visits** by day seven and reached **173,794 visits** with a **79.2% upvote ratio** by December 22, while the Glass Rocket community grew to **7,858 members**. We have since shipped our next live Drop, [Clean a Building!](https://www.roblox.com/games/136973358182028/Clean-a-Building), to run the same loop from scratch.
 
@@ -45,13 +45,13 @@ Instead of disappearing for months on an untested mechanic, we run a repeatable 
 | **5. Test** | Put the build in front of live players with a small ad test. Measure session length, upvote ratio, and play-through. |
 | **6. Compound** | Carry winning systems (onboarding, HUD layout, progression, sound packs) into future Drops and cut weak ideas early. |
 
-[Mau Baron](https://x.com/maubaron/status/2135063497985712233) makes the broader product case well: start from something people already play and enjoy, add your own personality and twist, and improve on a working core rather than guessing in a vacuum.
+[Mau Baron](https://x.com/maubaron/status/2135063497985712233) makes the broader product case well: start from something people already play and enjoy, add your own personality and twist, and improve on a working core rather than guessing in a vacuum. I score every breakout before we build on it, and that rubric is part of the [Trend and Format Reverse-Engineering System](/store/trend-reverse-engineering-system/).
 
-Desktop trailers also hide the mobile bugs that hurt Roblox retention most. Most Roblox sessions happen on phones and tablets, where overlapping touch buttons quietly break onboarding. I broke down `@rodesignerai`'s open-source 6-device Roblox Studio UI sweep and mobile HUD findings in [my December game-craft study notes](/posts/notes-on-15000-game-uis-dodge-timings-and-collaborative-design/).
+Desktop trailers also hide the mobile bugs that hurt Roblox retention most. Most Roblox sessions happen on phones and tablets, where overlapping touch buttons quietly break onboarding. I broke down `@rodesignerai`'s open-source 6-device Roblox Studio UI sweep and mobile HUD findings in [my December game-craft study notes](/posts/notes-on-15000-game-uis-dodge-timings-and-collaborative-design/). For bugs that only show up in motion, we run [a playtest loop where one agent plays and another critiques](/posts/autonomous-playtesting-with-multi-agent-loops/).
 
 ## Kill windows keep speed from turning into clutter
 
-When agents cut prototype time from weeks to days, the trap is running ten half-finished games at once. We apply three explicit kill deadlines across Glass Rocket and Aineko Games:
+When agents cut prototype time from weeks to days, the trap is running ten half-finished games at once. The upcoming [AI Game Studio Setup](/store/ai-game-studio-setup/) covers the building side. For deciding what survives, we apply three explicit kill deadlines across Glass Rocket and Aineko Games:
 
 - **48 hours:** Put a promising mechanic in front of real players.
 - **7 days:** Check whether players voluntarily return and upvote. If the core loop is not fun on its own, kill it.

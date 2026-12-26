@@ -89,6 +89,8 @@ First, every item that scores a **Build** starts with three hard kill deadlines 
 - **7 days:** Check voluntary return. Do players come back and upvote on their own, or do viewers hold and share without extra pushing? If not, cut it.
 - **30 days:** Prove real commercial pull, keeping actual revenue strictly separate from visits, impressions, or social attention.
 
+For Roblox games, the tracker for those three deadlines, the small-budget ad test checklist, and the phone HUD sweep are going into the [Roblox 48-Hour Validation System](/store/roblox-validation-system/).
+
 Second, we started capturing taste decisions as structured input for our agents. Playing trending games and reviewing reference clips while thinking aloud is core studio work, not a break from work. Whenever I choose between two HUD layouts, two opening hooks, or two gameplay feel variations, we record three lines: what I picked and why, what I would change, and whether real players or viewers agreed afterward.
 
 Feeding those verified judgments back into our design context closes the loop. Instead of repeating the same taste corrections every week, each new prototype and short-form test starts from what already passed both my eye and live audience data.

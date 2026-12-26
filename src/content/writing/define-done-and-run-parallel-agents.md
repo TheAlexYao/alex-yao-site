@@ -55,6 +55,8 @@ Stop rule: Work until every line passes and return a pass/fail scorecard. If a c
 
 When your standard starts as a feeling ("sharp," "executive-ready"), have the agent turn that adjective into 3 to 5 pass/fail checks first, approve the list, and then start the build.
 
+The "leave alone" line gets shorter once your standing limits live in a rules file every agent reads first. The [Personal Agent OS Setup](/store/personal-agent-os-setup/) will include my `rules.md` template and the 5-level permission ladder behind it.
+
 ## 2. Split work so parallel agents never collide
 
 Treat every subagent as an amnesiac intern at a clean desk. It knows zero history from your main thread and sees only its brief. That isolation keeps forty messy searches or noisy build logs off your main context.
