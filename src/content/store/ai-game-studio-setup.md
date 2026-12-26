@@ -35,4 +35,4 @@ Most builders stop as soon as an agent writes game code that compiles. This setu
 - Burning paid generation credits on sound effects or footage before checking stock CC0 audio and real in-game captures.
 - Keeping weak prototypes alive past their kill window because starting a new branch felt cheap.
 
-Original Markdown guides, rubrics, and prompt templates written directly from our live studio runs.
+Original Markdown guides, rubrics, and prompt templates written directly from our live studio runs. I run two game studios with these workflows, and [my background is on the About page](/about/).

@@ -56,6 +56,8 @@ A still image communicates visual direction, not responsive breakpoints, exact o
 
 Coding agents follow explicit visual constraints well and guess them poorly. That "Avoid" list prevents most visual drift.
 
+I am packaging the canvases, the catalog script, and the reference-extraction skill as the [Taste Library and Screen-First UI System](/store/taste-library-ui-system/).
+
 ### Step 4: Build live code and verify across screen sizes
 
 Now the coding agent receives the locked still, transparent assets or SVGs, CSS or Luau tokens, and responsive rules.

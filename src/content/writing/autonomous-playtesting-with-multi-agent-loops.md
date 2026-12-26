@@ -62,4 +62,6 @@ Parallel agents fail fast without strict boundaries:
 1. **Cap review passes.** Run one independent review per milestone, and a second only if the first changed the build. Endless critic ping-pong burns tokens and adds code bloat.
 2. **Keep explicit owner direction above activity logs.** Automated worklogs will happily keep polishing a prototype you decided to park unless current human decisions always override recent commit history.
 
-Running parallel agents across playtesting, critique, and patching clears out the mechanical bug hunt so your time stays focused on whether the game is worth playing.
+The agent prompts, review caps, and scope rules for this loop are going into the [AI Game Studio Setup](/store/ai-game-studio-setup/).
+
+Running parallel agents across playtesting, critique, and patching clears out the mechanical bug hunt so your time stays focused on whether the game is worth playing. No agent can answer that one for you. Live players can, which is [why we test on Roblox instead of counting likes on X](/posts/why-roblox-beats-x-for-testing-ai-games/).
