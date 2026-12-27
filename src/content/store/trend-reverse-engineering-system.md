@@ -1,7 +1,7 @@
 ---
 title: Trend and Format Reverse-Engineering System
 tagline: Spot breakout games and short-form formats early, score them objectively, and adapt what works in your own voice.
-description: System for solo game devs and technical creators with a 5-dimension scoring rubric, X, Shorts, and Roblox breakout scanner, voice-safe prompts, and weekly review sheet.
+description: "For solo game devs and technical creators: 5-dimension scoring rubric, X, Shorts, and Roblox breakout scanner, voice-safe prompts, and weekly review sheet."
 status: waitlist
 price: "$89"
 includes:

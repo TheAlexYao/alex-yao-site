@@ -1,6 +1,6 @@
 ---
 title: Writing Agent Rules That Do Not Break New Models
-description: Old prompt boilerplate pins newer models to weaker defaults. How to audit your CLAUDE.md and AGENTS.md files so Fable 5.2, Opus 5.6, and GPT-6.3 Astra finish real work.
+description: Old prompt boilerplate pins newer models to weaker defaults. How to audit CLAUDE.md and AGENTS.md so Fable 5.2, Opus 5.6, and GPT-6.3 Astra finish real work.
 date: 2026-11-12
 updated: 2026-12-24
 kind: guide

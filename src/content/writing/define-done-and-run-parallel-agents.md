@@ -1,6 +1,6 @@
 ---
-title: Define Done, Then Run Parallel Agents and Fresh Critics
-description: Why multi-agent workflows fall apart without a crisp finish line, how to split work across isolated branches, and how cross-model reviews catch bugs before you ship.
+title: Define Done, Then Run Parallel Agents and Critics
+description: Why multi-agent workflows fall apart without a crisp finish line, how to split work across isolated branches, and how cross-model reviews catch bugs early.
 date: 2026-08-13
 updated: 2026-12-24
 kind: guide

@@ -1,5 +1,5 @@
 ---
-title: How I Reverse-Engineer Breakout Game Loops and Short-Form Formats
+title: How I Reverse-Engineer Breakout Game Loops and Formats
 description: The six-stage loop and scoring rubric we use across Roblox, web games, and short-form clips to separate real retention mechanics from lucky one-offs.
 date: 2026-10-20
 updated: 2026-12-24

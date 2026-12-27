@@ -1,7 +1,7 @@
 ---
 title: SEO and AI-Search Operator
 tagline: Audit technical SEO, AI crawler access, and Google Search Console data from the terminal across all your sites.
-description: Multi-site CLI health auditor, Google Search Console MCP setup guide, copy-paste AI-search query recipes, and URL inspection scripts for founders running multiple domains.
+description: Multi-site CLI health auditor, Search Console MCP setup guide, copy-paste AI-search query recipes, and URL inspection scripts for founders with many domains.
 status: waitlist
 price: "$59"
 includes:

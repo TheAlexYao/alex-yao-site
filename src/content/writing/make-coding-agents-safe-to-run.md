@@ -1,6 +1,6 @@
 ---
-title: How to Make Coding Agents Safe to Run Without Babysitting Every Click
-description: Set hard approval boundaries, isolate work in git worktrees, and vet third-party skills so coding agents ship fast without breaking production or leaking secrets.
+title: Make Coding Agents Safe to Run Without Babysitting
+description: Set hard approval boundaries, isolate work in git worktrees, and vet third-party skills so agents ship fast without breaking production or leaking secrets.
 date: 2026-07-08
 updated: 2026-12-24
 kind: guide
