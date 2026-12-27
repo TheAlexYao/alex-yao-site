@@ -1,7 +1,7 @@
 ---
 title: Taste Library and Screen-First UI System
 tagline: Turn visual references into live HTML design specs so coding agents stop shipping generic Tailwind layouts.
-description: Screen-first UI workflow, original HTML visual reference canvases, and a taste-extraction skill that hands coding agents exact tokens, motion curves, and Avoid rules.
+description: Screen-first UI workflow, original HTML reference canvases, and a taste-extraction skill that hands coding agents exact tokens, motion curves, and Avoid rules.
 status: waitlist
 price: "$59"
 includes:

@@ -1,5 +1,5 @@
 ---
-title: Notes on 15,000 Game UIs, Dodge Timings, and Collaborative Design
+title: Notes on 15,000 Game UIs, Dodge Timings, and Co-Design
 description: Study notes on OpenGame GUI, GAMEFEELINGS, Rain Hollow's Three.js boss timing, RoDesigner's phone HUD sweep, and player-forum design.
 date: 2026-12-22
 kind: study-note

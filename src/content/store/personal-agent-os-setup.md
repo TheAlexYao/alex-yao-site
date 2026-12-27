@@ -1,7 +1,7 @@
 ---
 title: Personal Agent OS Setup
 tagline: Lean agent rules, a 5-level permission ladder, automated meeting capture with private Tailscale access, and a free-tier publishing stack.
-description: Personal agent setup with rules.md templates, permission levels, Granola meeting capture and Tailscale Serve Markdown viewer, human-first writing checks, and a Cloudflare email list.
+description: Agent setup with rules.md templates, permission levels, Granola capture, a Tailscale Markdown viewer, human-first writing checks, and a Cloudflare email list.
 status: waitlist
 price: "$79"
 includes:

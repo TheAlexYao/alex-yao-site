@@ -1,6 +1,6 @@
 ---
 title: How I secure my VPS every night with AI agents
-description: A cron job that audits my firewall, SSH config, open ports, Docker containers, and failed logins every night at 11pm. If something's wrong, the agent fixes it automatically.
+description: A nightly 11pm cron job audits my firewall, SSH config, open ports, Docker containers, and failed logins. If something's wrong, the agent fixes it.
 date: 2026-03-12
 kind: guide
 section: guides

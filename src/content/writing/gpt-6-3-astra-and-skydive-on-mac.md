@@ -1,5 +1,5 @@
 ---
-title: "GPT-6.3 Astra and Skydive on Mac: A Practical Reference"
+title: "GPT-6.3 Astra and Skydive on Mac: Practical Reference"
 description: Shortcuts, usage math, native audio and video audit prompts, and when to reach for headless CLI tools instead of desktop computer control.
 date: 2026-12-17
 updated: 2026-12-24

@@ -1,6 +1,6 @@
 // Plain-text versions of the site for AI assistants and CLI readers (linked from /llms.txt).
 import { BIO_SHORT, EMAIL, NOW_SHIPPING, SITE, SOCIAL, STUDIOS } from './site';
-import { KIND_LABEL, formatLongDate, isoDay, mdPathFor, readingTime, tagLabel, urlFor, type Entry } from './writing';
+import { KIND_LABEL, formatLongDate, isExternal, isoDay, mdPathFor, readingTime, tagLabel, urlFor, type Entry } from './writing';
 import { productMdPath, productStatusLabel, productUrl, type Product } from './store';
 import { TOOLS, TOOLS_DESCRIPTION, VAMP, toolMdPath, toolUrl, type Tool } from './tools';
 import {
@@ -223,11 +223,14 @@ export function aboutMarkdown(): string {
   return `${lines.join('\n')}\n`;
 }
 
+// Each llms.txt entry links the Markdown companion first, then the HTML page.
+const webPage = (url: string) => `. [Web page](${url})`;
+
 export function llmsTxt(entries: Entry[], products: Product[] = []): string {
-  const productLine = (product: Product) => `- [${product.data.title}](${SITE}${productMdPath(product)}): ${product.data.tagline} (${productStatusLabel(product)})`;
+  const productLine = (product: Product) => `- [${product.data.title}](${SITE}${productMdPath(product)}): ${product.data.tagline} (${productStatusLabel(product)})${webPage(productUrl(product))}`;
   const line = (entry: Entry) => {
     const href = entry.data.externalUrl ?? `${SITE}${mdPathFor(entry)}`;
-    return `- [${entry.data.title}](${href}): ${entry.data.description} (${KIND_LABEL[entry.data.kind]}, ${formatLongDate(entry.data.date)})`;
+    return `- [${entry.data.title}](${href}): ${entry.data.description} (${KIND_LABEL[entry.data.kind]}, ${formatLongDate(entry.data.date)})${isExternal(entry) ? '' : webPage(urlFor(entry))}`;
   };
   const guides = entries.filter((entry) => entry.data.section === 'guides');
   const posts = entries.filter((entry) => entry.data.section === 'posts');
@@ -250,14 +253,16 @@ export function llmsTxt(entries: Entry[], products: Product[] = []): string {
     '',
     '## Tools',
     '',
-    ...TOOLS.map(toolLine),
+    ...TOOLS.map((tool) => `${toolLine(tool)} [Web page](${toolUrl(tool)})`),
     ...(products.length ? ['', '## Store', '', ...products.map(productLine)] : []),
     '',
     '## Site',
     '',
+    `- [About](${SITE}/about/)`,
     `- [About (Markdown)](${SITE}/about.md)`,
     `- [All writing](${SITE}/)`,
     `- [Guides](${SITE}/guides/)`,
+    `- [Tools](${SITE}/tools/)`,
     `- [Tools (Markdown)](${SITE}/tools/index.md)`,
     `- [Store](${SITE}/store/)`,
     `- [RSS](${SITE}/rss.xml)`,
