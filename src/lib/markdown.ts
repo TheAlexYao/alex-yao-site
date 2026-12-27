@@ -2,6 +2,23 @@
 import { BIO_SHORT, EMAIL, NOW_SHIPPING, SITE, SOCIAL, STUDIOS } from './site';
 import { KIND_LABEL, formatLongDate, isoDay, mdPathFor, readingTime, tagLabel, urlFor, type Entry } from './writing';
 import { productMdPath, productStatusLabel, productUrl, type Product } from './store';
+import { TOOLS, TOOLS_DESCRIPTION, VAMP, toolMdPath, toolUrl, type Tool } from './tools';
+import {
+  VAMP_BENCHMARKS,
+  VAMP_COMPARISON,
+  VAMP_COMPARISON_NOTE,
+  VAMP_DEMO,
+  VAMP_DEMO_INTRO,
+  VAMP_FIRST_PROMPT,
+  VAMP_HEADLINE,
+  VAMP_INSTALL,
+  VAMP_INTRO,
+  VAMP_MCP,
+  VAMP_NUMBERS,
+  VAMP_NUMBERS_NOTE,
+  VAMP_PERMISSION_NOTE,
+  VAMP_REQUIREMENTS,
+} from './vamp';
 
 // Agent setup instructions published at /guides/<slug>.md before the redesign.
 // Agents are told to "Follow the setup instructions at .../<slug>.md", so those
@@ -88,6 +105,78 @@ export function productMarkdown(product: Product, related?: Entry): string {
   return `${lines.join('\n').trimEnd()}\n`;
 }
 
+const toolLine = (tool: Tool) => `- [${tool.name}](${SITE}${toolMdPath(tool)}): ${tool.summary}`;
+
+/** The Markdown companion served at /tools/index.md. */
+export function toolsMarkdown(): string {
+  const lines = [
+    '# Open-source tools by Alex Yao',
+    '',
+    `> ${TOOLS_DESCRIPTION}`,
+    '',
+    `- Web page: ${SITE}/tools/`,
+    '',
+    '## Tools',
+    '',
+    ...TOOLS.flatMap((tool) => [toolLine(tool), `  - Platform: ${tool.platform}`, `  - License: ${tool.license}`, `  - Source: ${tool.repo}`]),
+  ];
+  return `${lines.join('\n')}\n`;
+}
+
+/** The Markdown companion served at /tools/vamp.md. */
+export function vampMarkdown(): string {
+  const bash = (code: string) => ['```bash', code, '```'];
+  const lines = [
+    `# Vamp: ${VAMP_HEADLINE}`,
+    '',
+    `> ${VAMP.summary}`,
+    '',
+    '- Author: Alex Yao',
+    `- Platform: ${VAMP.platform}, Apple Silicon`,
+    `- License: ${VAMP.license}`,
+    '- Price: free',
+    `- Source: ${VAMP.repo}`,
+    `- Web page: ${toolUrl(VAMP)}`,
+    '',
+    VAMP_INTRO,
+    '',
+    '## Demo: five notes and one revision',
+    '',
+    VAMP_DEMO_INTRO,
+    '',
+    ...VAMP_DEMO.map((item, i) => `${i + 1}. ${item.label} (${item.result}): ${item.ask.replace(/[.]$/, '')}. ${item.explain}`),
+    '',
+    '## Why not just paste a screenshot?',
+    '',
+    '| | Flat PNG | CleanShot X | Vamp |',
+    '|---|---|---|---|',
+    ...VAMP_COMPARISON.map((row) => `| ${row.feature} | ${row.flat} | ${row.cleanshot} | ${row.vamp} |`),
+    '',
+    VAMP_COMPARISON_NOTE,
+    '',
+    '## Install',
+    '',
+    VAMP_REQUIREMENTS,
+    '',
+    ...VAMP_INSTALL.flatMap((step, i) => [`### ${i + 1}. ${step.title}`, '', step.note, '', ...bash(step.code), '']),
+    VAMP_PERMISSION_NOTE,
+    '',
+    '## Connect your agent',
+    '',
+    ...VAMP_MCP.flatMap((item) => [`${item.client}:`, '', ...bash(item.code), '']),
+    'Then save a marked screenshot and ask:',
+    '',
+    `> ${VAMP_FIRST_PROMPT}`,
+    '',
+    '## Measured numbers',
+    '',
+    ...VAMP_NUMBERS.map((item) => `- ${item.value}: ${item.label}`),
+    '',
+    `${VAMP_NUMBERS_NOTE} [Read the full benchmark](${VAMP_BENCHMARKS}).`,
+  ];
+  return `${lines.join('\n')}\n`;
+}
+
 export function aboutMarkdown(): string {
   const lines = [
     '# About Alex Yao',
@@ -147,7 +236,7 @@ export function llmsTxt(entries: Entry[], products: Product[] = []): string {
     '',
     `> ${BIO_SHORT}`,
     '',
-    'Alex Yao builds AI-native games and production multi-agent systems, where agents write real code under human direction. Every guide, post, product, and the About page on this site has a Markdown companion: add .md to those URLs, or read the links below.',
+    'Alex Yao builds AI-native games and production multi-agent systems, where agents write real code under human direction. Every guide, post, tool, product, and the About page on this site has a Markdown companion: add .md to those URLs, or read the links below.',
     '',
     '## Studios',
     '',
@@ -158,6 +247,10 @@ export function llmsTxt(entries: Entry[], products: Product[] = []): string {
     ...NOW_SHIPPING.map((game) => `- [${game.name}](${game.url}): ${game.note}`),
     ...(posts.length ? ['', '## Writing', '', ...posts.map(line)] : []),
     ...(guides.length ? ['', '## Guides', '', ...guides.map(line)] : []),
+    '',
+    '## Tools',
+    '',
+    ...TOOLS.map(toolLine),
     ...(products.length ? ['', '## Store', '', ...products.map(productLine)] : []),
     '',
     '## Site',
@@ -165,6 +258,7 @@ export function llmsTxt(entries: Entry[], products: Product[] = []): string {
     `- [About (Markdown)](${SITE}/about.md)`,
     `- [All writing](${SITE}/)`,
     `- [Guides](${SITE}/guides/)`,
+    `- [Tools (Markdown)](${SITE}/tools/index.md)`,
     `- [Store](${SITE}/store/)`,
     `- [RSS](${SITE}/rss.xml)`,
     `- [Sitemap](${SITE}/sitemap.xml)`,

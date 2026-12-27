@@ -1,0 +1,317 @@
+---
+// Before and after review of five notes. The first view is rendered on the
+// server; the script moves both crops together when a note is picked.
+import { DEMO_IMAGE, VAMP_DEMO } from '../lib/vamp';
+
+const START = 2; // the missed edit
+const first = VAMP_DEMO[START];
+const RATIO = 2.17; // crop width / height, same as .crop below
+
+const imageStyle = (view: { x: number; y: number; w: number }) =>
+  `width:${(DEMO_IMAGE.w * 100) / view.w}%;left:${(-view.x * 100) / view.w}%;top:${(-view.y * RATIO * 100) / view.w}%`;
+
+const cases = VAMP_DEMO.map((item) => ({
+  ask: item.ask,
+  result: item.result,
+  explain: item.explain,
+  flag: item.flag,
+  image: imageStyle(item.view),
+  boxes: item.changes.map(
+    (box) =>
+      `left:${((box.x - item.view.x) * 100) / item.view.w}%;top:${((box.y - item.view.y) * RATIO * 100) / item.view.w}%;width:${(box.w * 100) / item.view.w}%;height:${(box.h * RATIO * 100) / item.view.w}%`,
+  ),
+}));
+---
+
+<div class="demo" data-vamp-demo data-cases={JSON.stringify(cases)}>
+  <div class="notes" role="group" aria-label="Pick a note">
+    {VAMP_DEMO.map((item, i) => (
+      <button type="button" aria-pressed={i === START ? 'true' : 'false'} data-flag={item.flag ? 'true' : undefined}>
+        <i aria-hidden="true">{i < 5 ? i + 1 : '!'}</i>
+        <span>{item.label}</span>
+      </button>
+    ))}
+  </div>
+
+  <div aria-live="polite">
+    <div class="ask">
+      <h3 data-ask>{first.ask}</h3>
+      <span class="result" data-result data-flag={first.flag ? 'true' : undefined}>{first.result}</span>
+    </div>
+    <div class="pair">
+      <figure>
+        <figcaption>Before</figcaption>
+        <div class="crop">
+          <img src="/tools/vamp/demo-before.webp" width={DEMO_IMAGE.w} height={DEMO_IMAGE.h} style={cases[START].image} alt="Original screen, zoomed to this note" loading="lazy" decoding="async" />
+        </div>
+      </figure>
+      <figure>
+        <figcaption>After</figcaption>
+        <div class="crop">
+          <img src="/tools/vamp/demo-after.webp" width={DEMO_IMAGE.w} height={DEMO_IMAGE.h} style={cases[START].image} alt="Revised screen, zoomed to this note" loading="lazy" decoding="async" />
+          <div class="boxes" data-boxes hidden></div>
+        </div>
+      </figure>
+    </div>
+    <p class="explain" data-explain>{first.explain}</p>
+  </div>
+
+  <div class="foot">
+    <label><input type="checkbox" data-overlay autocomplete="off" /> Show changed areas in red</label>
+    <small>Test screens. The areas come from a Vamp diff. A person wrote the verdicts.</small>
+  </div>
+</div>
+
+<script>
+  interface Case {
+    ask: string;
+    result: string;
+    explain: string;
+    flag: boolean;
+    image: string;
+    boxes: string[];
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-vamp-demo]').forEach((root) => {
+    const cases = JSON.parse(root.dataset.cases ?? '[]') as Case[];
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('.notes button')];
+    const images = root.querySelectorAll<HTMLImageElement>('.crop img');
+    const ask = root.querySelector<HTMLElement>('[data-ask]')!;
+    const result = root.querySelector<HTMLElement>('[data-result]')!;
+    const explain = root.querySelector<HTMLElement>('[data-explain]')!;
+    const boxes = root.querySelector<HTMLElement>('[data-boxes]')!;
+    const overlay = root.querySelector<HTMLInputElement>('[data-overlay]')!;
+
+    const choose = (index: number) => {
+      const item = cases[index];
+      buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
+      ask.textContent = item.ask;
+      result.textContent = item.result;
+      result.toggleAttribute('data-flag', item.flag);
+      explain.textContent = item.explain;
+      images.forEach((image) => (image.style.cssText = item.image));
+      boxes.replaceChildren(
+        ...item.boxes.map((style) => {
+          const box = document.createElement('span');
+          box.style.cssText = style;
+          return box;
+        }),
+      );
+    };
+
+    buttons.forEach((button, i) => {
+      button.addEventListener('click', () => choose(i));
+      button.addEventListener('keydown', (event) => {
+        const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+        if (!step) return;
+        event.preventDefault();
+        const next = (i + step + buttons.length) % buttons.length;
+        buttons[next].focus();
+        choose(next);
+      });
+    });
+    overlay.addEventListener('change', () => (boxes.hidden = !overlay.checked));
+  });
+</script>
+
+<style>
+  .demo {
+    --flag: #b3261e;
+    --flag-soft: rgba(179, 38, 30, 0.1);
+    padding: 20px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+
+  :global([data-theme='dark']) .demo {
+    --flag: #ff9b8f;
+    --flag-soft: rgba(255, 155, 143, 0.13);
+  }
+
+  .notes {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .notes button {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: var(--bg);
+    font-size: 14.5px;
+    font-weight: 500;
+    line-height: 1.2;
+    text-align: left;
+    transition: border-color 0.15s;
+  }
+
+  .notes button:hover {
+    border-color: var(--accent);
+  }
+
+  .notes i {
+    flex: none;
+    width: 22px;
+    border-radius: 50%;
+    background: var(--chip);
+    font: 500 11px/22px var(--mono);
+    text-align: center;
+  }
+
+  .notes button[data-flag] i {
+    background: var(--flag-soft);
+    color: var(--flag);
+  }
+
+  .notes button[aria-pressed='true'] {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: #faf7f0;
+  }
+
+  :global([data-theme='dark']) .notes button[aria-pressed='true'] {
+    color: #050818;
+  }
+
+  .notes button[aria-pressed='true'] i {
+    background: var(--bg);
+    color: var(--accent);
+  }
+
+  .ask {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 22px 0 14px;
+  }
+
+  .ask h3 {
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+  }
+
+  .result {
+    flex: none;
+    padding: 4px 8px;
+    border-radius: 4px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .result[data-flag] {
+    background: var(--flag-soft);
+    color: var(--flag);
+  }
+
+  .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  figcaption {
+    margin-bottom: 6px;
+    color: var(--muted);
+    font-size: 13.5px;
+    font-weight: 500;
+  }
+
+  .crop {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 2.17;
+    border: 1px solid var(--line-strong);
+    border-radius: 8px;
+    background: #fff;
+  }
+
+  .crop img {
+    position: absolute;
+    max-width: none;
+    height: auto;
+    user-select: none;
+  }
+
+  .boxes {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .boxes :global(span) {
+    position: absolute;
+    border-radius: 3px;
+    outline: 2px solid #ee1932;
+    background: rgba(212, 21, 37, 0.11);
+  }
+
+  .explain {
+    min-height: 3em;
+    margin-top: 14px;
+    color: var(--body);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  .foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 20px;
+    margin-top: 6px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+
+  .foot label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 28px;
+    font-size: 14.5px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .foot input {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+  }
+
+  .foot small {
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  @media (max-width: 560px) {
+    .demo {
+      padding: 14px;
+    }
+
+    .notes {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .ask h3 {
+      font-size: 18px;
+    }
+
+    .pair {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

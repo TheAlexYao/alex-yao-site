@@ -1,0 +1,410 @@
+---
+import { Code } from 'astro:components';
+import Base from '../../layouts/Base.astro';
+import InnerHeader from '../../components/InnerHeader.astro';
+import SubscribeBox from '../../components/SubscribeBox.astro';
+import VampDemo from '../../components/VampDemo.astro';
+import VampLogo from '../../components/VampLogo.astro';
+import Footer from '../../components/Footer.astro';
+import Icon from '../../components/Icon.astro';
+import { SITE } from '../../lib/site';
+import { VAMP, toolMdPath, toolPath, toolUrl } from '../../lib/tools';
+import {
+  VAMP_BENCHMARKS,
+  VAMP_COMPARISON,
+  VAMP_COMPARISON_NOTE,
+  VAMP_DEMO_INTRO,
+  VAMP_FIRST_PROMPT,
+  VAMP_HEADLINE,
+  VAMP_INSTALL,
+  VAMP_INTRO,
+  VAMP_MCP,
+  VAMP_NUMBERS,
+  VAMP_NUMBERS_NOTE,
+  VAMP_PERMISSION_NOTE,
+  VAMP_REQUIREMENTS,
+} from '../../lib/vamp';
+
+const md = toolMdPath(VAMP);
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareApplication',
+  name: 'Vamp',
+  description: VAMP.summary,
+  applicationCategory: 'DeveloperApplication',
+  operatingSystem: 'macOS 15+',
+  license: 'https://opensource.org/licenses/MIT',
+  codeRepository: VAMP.repo,
+  url: toolUrl(VAMP),
+  image: `${SITE}/tools/vamp/og-card.png`,
+  author: { '@type': 'Person', name: 'Alex Yao', url: `${SITE}/` },
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+};
+---
+
+<Base
+  title="Vamp: Mac screenshots for coding agents · Alex Yao"
+  description={VAMP.summary}
+  path={toolPath(VAMP)}
+  ogTitle="Vamp: Mac screenshots for coding agents"
+  ogImage="/tools/vamp/og-card.png"
+  markdownPath={md}
+  jsonLd={structuredData}
+>
+  <InnerHeader current="Tools" />
+  <main id="main" class="page">
+    <header class="hero">
+      <a class="crumb mono" href="/tools/">
+        <Icon name="arrow-left" size={13} />
+        All tools
+      </a>
+      <VampLogo class="lockup" />
+      <h1>{VAMP_HEADLINE}</h1>
+      <p class="post-dek">{VAMP.summary}</p>
+      <div class="actions">
+        <a class="button" href={VAMP.repo} rel="noopener"><Icon name="github" size={17} />Star on GitHub</a>
+        <a class="button quiet" href="#demo">Try the 5-note diff demo</a>
+      </div>
+    </header>
+
+    <video class="film" autoplay muted loop playsinline controls preload="metadata" poster="/tools/vamp/og-card.png" aria-label="Vamp launch video" data-film>
+      <source src="/tools/vamp/vamp-launch-web.mp4" type="video/mp4" />
+    </video>
+    <p class="intro">{VAMP_INTRO}</p>
+
+    <section id="demo" aria-labelledby="demo-title">
+      <h2 id="demo-title">Five notes, one revision</h2>
+      <p class="lead">{VAMP_DEMO_INTRO}</p>
+      <VampDemo />
+    </section>
+
+    <section aria-labelledby="compare-title">
+      <h2 id="compare-title">Why not just paste a screenshot?</h2>
+      <table class="compare">
+        <thead>
+          <tr><td></td><th scope="col">Flat PNG</th><th scope="col">CleanShot X</th><th scope="col">Vamp</th></tr>
+        </thead>
+        <tbody>
+          {VAMP_COMPARISON.map((row) => (
+            <tr>
+              <th scope="row">{row.feature}</th>
+              <td data-label="Flat PNG">{row.flat}</td>
+              <td data-label="CleanShot X">{row.cleanshot}</td>
+              <td data-label="Vamp">{row.vamp}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p class="fine">{VAMP_COMPARISON_NOTE}</p>
+    </section>
+
+    <section id="install" aria-labelledby="install-title">
+      <h2 id="install-title">Install</h2>
+      <div class="prose steps">
+        <p>{VAMP_REQUIREMENTS}</p>
+        {VAMP_INSTALL.map((step) => (
+          <>
+            <h3>{step.title}</h3>
+            <p>{step.note}</p>
+            <Code code={step.code} lang="bash" theme="css-variables" />
+          </>
+        ))}
+        <p>{VAMP_PERMISSION_NOTE}</p>
+      </div>
+    </section>
+
+    <section id="mcp" aria-labelledby="mcp-title">
+      <h2 id="mcp-title">Connect your agent</h2>
+      <div class="prose steps">
+        <p>Run the line for the agent you use.</p>
+        {VAMP_MCP.map((item) => (
+          <>
+            <h3>{item.client}</h3>
+            <Code code={item.code} lang="bash" theme="css-variables" />
+          </>
+        ))}
+        <p>Then save a marked screenshot and ask:</p>
+        <blockquote><p>{VAMP_FIRST_PROMPT}</p></blockquote>
+      </div>
+    </section>
+
+    <section aria-labelledby="numbers-title">
+      <h2 id="numbers-title">Measured numbers</h2>
+      <dl class="numbers">
+        {VAMP_NUMBERS.map((item) => (
+          <div>
+            <dt>{item.label}</dt>
+            <dd>{item.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p class="fine">{VAMP_NUMBERS_NOTE} <a href={VAMP_BENCHMARKS} rel="noopener">Read the full benchmark</a>.</p>
+    </section>
+
+    <div class="updates">
+      <SubscribeBox source="vamp" tag="product:vamp" heading="Get Vamp release updates" copy="One short email when a new version of Vamp is out." buttonLabel="Notify me" />
+      <p class="companion mono"><a class="raw" href={md} type="text/markdown">View raw Markdown (.md)</a></p>
+    </div>
+  </main>
+  <Footer />
+</Base>
+
+<script>
+  import '../../scripts/prose';
+
+  // Autoplay is off for people who ask for less motion. The controls still work.
+  const film = document.querySelector<HTMLVideoElement>('[data-film]');
+  if (film && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    film.autoplay = false;
+    film.pause();
+  }
+</script>
+
+<style>
+  .hero {
+    padding: 40px 0 32px;
+  }
+
+  .hero :global(.lockup) {
+    width: 208px;
+    height: auto;
+    margin-top: 30px;
+    color: #0d0b10;
+  }
+
+  :global([data-theme='dark']) .hero :global(.lockup) {
+    color: #fff9ee;
+  }
+
+  h1 {
+    max-width: 18ch;
+    margin: 24px 0 14px;
+    font-size: 52px;
+    font-weight: 600;
+    line-height: 1.04;
+    letter-spacing: -0.04em;
+    text-wrap: balance;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 26px;
+  }
+
+  .actions .button {
+    gap: 9px;
+  }
+
+  .actions .quiet,
+  :global([data-theme='dark']) .actions .quiet {
+    border: 1px solid var(--line-strong);
+    background: transparent;
+    color: var(--ink);
+  }
+
+  .actions .quiet:hover {
+    border-color: var(--accent);
+    filter: none;
+  }
+
+  .film {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--code-bg);
+    object-fit: contain;
+  }
+
+  .intro,
+  .lead {
+    max-width: 64ch;
+    color: var(--body);
+    font-size: 17.5px;
+    line-height: 1.6;
+  }
+
+  .intro {
+    margin-top: 28px;
+  }
+
+  .lead {
+    margin-bottom: 22px;
+  }
+
+  section {
+    margin-top: 72px;
+    scroll-margin-top: 24px;
+  }
+
+  /* The signup box is a section too, in its own component. */
+  h2 {
+    margin-bottom: 14px;
+    font-size: 30px;
+    font-weight: 600;
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+
+  .compare {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 15px;
+    line-height: 1.45;
+    table-layout: fixed;
+  }
+
+  .compare th,
+  .compare td {
+    padding: 14px 14px 14px 0;
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .compare th {
+    color: var(--ink);
+    font-weight: 600;
+  }
+
+  .compare td:last-child,
+  .compare thead th:last-child {
+    padding-left: 14px;
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+
+  .compare thead th:last-child {
+    color: var(--accent);
+  }
+
+  .fine {
+    max-width: 68ch;
+    margin-top: 14px;
+    color: var(--muted);
+    font-size: 14.5px;
+    line-height: 1.55;
+  }
+
+  .fine a {
+    color: var(--accent);
+    text-underline-offset: 3px;
+  }
+
+  .steps {
+    max-width: none;
+    margin: 0;
+  }
+
+  .steps p,
+  .steps blockquote {
+    max-width: 68ch;
+  }
+
+  .numbers {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-top: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .numbers div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    gap: 6px;
+    padding: 20px 16px 20px 0;
+  }
+
+  .numbers dd {
+    font-size: 30px;
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: -0.035em;
+    white-space: nowrap;
+  }
+
+  .numbers dt {
+    color: var(--muted);
+    font-size: 14.5px;
+    line-height: 1.4;
+  }
+
+  .updates {
+    margin: 72px 0 48px;
+  }
+
+  .companion {
+    display: flex;
+    margin-top: 18px;
+  }
+
+  @media (max-width: 720px) {
+    h1 {
+      font-size: 38px;
+    }
+
+    h2 {
+      font-size: 26px;
+    }
+
+    section,
+    .updates {
+      margin-top: 56px;
+    }
+
+    .numbers {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    /* Each table row becomes a small labelled list. */
+    .compare,
+    .compare tbody,
+    .compare tr,
+    .compare th,
+    .compare td {
+      display: block;
+    }
+
+    .compare thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .compare tr {
+      padding: 18px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .compare tbody th {
+      padding: 0 0 8px;
+      border: 0;
+      font-size: 17px;
+    }
+
+    .compare tbody td,
+    .compare tbody td:last-child {
+      display: grid;
+      grid-template-columns: 96px 1fr;
+      gap: 12px;
+      padding: 7px 10px;
+      border: 0;
+      border-radius: 6px;
+    }
+
+    .compare td::before {
+      content: attr(data-label);
+      color: var(--ink);
+      font-weight: 500;
+    }
+  }
+</style>
