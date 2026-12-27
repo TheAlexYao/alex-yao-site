@@ -1,0 +1,91 @@
+---
+import Base from '../../layouts/Base.astro';
+import InnerHeader from '../../components/InnerHeader.astro';
+import SubscribeBox from '../../components/SubscribeBox.astro';
+import VampLogo from '../../components/VampLogo.astro';
+import Footer from '../../components/Footer.astro';
+import { SITE } from '../../lib/site';
+import { TOOLS, TOOLS_DESCRIPTION, toolPath, toolUrl } from '../../lib/tools';
+
+// Optional picture beside a tool. Tools without one get a full-width row.
+const FIGURES: Record<string, typeof VampLogo> = { vamp: VampLogo };
+
+const collection = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: 'Open-source tools · Alex Yao',
+  url: `${SITE}/tools/`,
+  description: TOOLS_DESCRIPTION,
+  author: { '@type': 'Person', name: 'Alex Yao', url: `${SITE}/` },
+  hasPart: TOOLS.map((tool) => ({ '@type': 'SoftwareApplication', name: tool.name, url: toolUrl(tool) })),
+};
+---
+
+<Base title="Open-source tools · Alex Yao" description={TOOLS_DESCRIPTION} path="/tools/" markdownPath="/tools/index.md" jsonLd={collection}>
+  <InnerHeader current="Tools" />
+  <main id="main" class="page">
+    <div class="page-intro">
+      <a class="crumb mono" href="/">← All writing</a>
+      <h1>Open-source tools</h1>
+      <p class="dek">{TOOLS_DESCRIPTION}</p>
+    </div>
+
+    <ol class="rows tool-rows" aria-label="Tools">
+      {TOOLS.map((tool) => {
+        const Figure = FIGURES[tool.slug];
+        return (
+          <li class="row">
+            <article class:list={['entry', { 'has-figure': Figure }]}>
+              <div class="entry-text">
+                <p class="meta mono">
+                  <span class="product-status">{tool.license}</span>
+                  <span>{tool.platform}</span>
+                </p>
+                <h2><a href={toolPath(tool)}>{tool.name}</a></h2>
+                <p class="dek">{tool.summary}</p>
+              </div>
+              {Figure && <div class="tool-figure"><Figure mark class="entry-figure tool-mark" /></div>}
+            </article>
+          </li>
+        );
+      })}
+    </ol>
+
+    <div class="store-end">
+      <SubscribeBox source="tools" tag="newsletter" />
+    </div>
+  </main>
+  <Footer />
+</Base>
+
+<style>
+  .tool-rows {
+    margin-top: 28px;
+  }
+
+  .tool-rows .dek {
+    text-wrap: pretty;
+  }
+
+  .tool-figure {
+    display: grid;
+    place-items: center;
+    color: var(--accent);
+  }
+
+  .tool-figure :global(.tool-mark) {
+    width: 104px;
+  }
+
+  @media (max-width: 720px) {
+    .tool-figure :global(.tool-mark) {
+      width: 80px;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .tool-figure {
+      display: none;
+    }
+  }
+</style>

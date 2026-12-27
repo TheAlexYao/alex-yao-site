@@ -1473,6 +1473,11 @@ html:not(.js) .rows {
 }
 
 @media (max-width: 560px) {
+  .nav {
+    justify-content: space-between;
+    gap: 12px;
+  }
+
   .cat {
     display: none;
   }
