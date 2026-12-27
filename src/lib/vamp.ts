@@ -54,21 +54,26 @@ export const VAMP_COMPARISON = [
 export const VAMP_COMPARISON_NOTE =
   'CleanShot X 5.0.5, checked December 27, 2026. It also records video, which Vamp does not. The Vamp menu-bar app is 2.8 MB with its icons.';
 
-export const VAMP_REQUIREMENTS = 'You need an Apple Silicon Mac on macOS 15 or later, Xcode Command Line Tools, and Blood 0.0.23.';
+export const VAMP_REQUIREMENTS =
+  'You need an Apple Silicon Mac on macOS 15 or later. Building from source also needs Xcode Command Line Tools and Blood 0.0.23.';
 
 export const VAMP_INSTALL = [
   {
-    title: 'Install Blood 0.0.23',
-    note: 'Skip this if you already have it.',
+    title: 'Install the prebuilt binary',
+    note: 'Verifies the SHA-256 checksum, clears macOS quarantine on the ad-hoc signed bundle, and installs ~/.local/bin/vamp and ~/Applications/Vamp.app.',
+    code: `f=$(mktemp) \\
+  && curl -fsSL https://raw.githubusercontent.com/TheAlexYao/vamp/main/install.sh -o "$f" \\
+  && sh "$f" && rm -f "$f" \\
+  && "$HOME/.local/bin/vamp" doctor --json`,
+  },
+  {
+    title: 'Or build from source (optional)',
+    note: 'Requires Xcode Command Line Tools and Blood 0.0.23. Keep the cloned folder because make install links ~/.local/bin/vamp to it (remove any prebuilt ~/.local/bin/vamp first).',
     code: `curl -fsSLO https://github.com/anomalyco/blood/raw/HEAD/tools/install/install.sh && sh install.sh
 export PATH="$HOME/.blood/bin:$PATH"
 blood toolchain install 0.0.23
-blood toolchain default 0.0.23`,
-  },
-  {
-    title: 'Build and install Vamp',
-    note: 'Keep the cloned folder. The vamp command links to it.',
-    code: `git clone https://github.com/TheAlexYao/vamp.git && cd vamp && make install
+blood toolchain default 0.0.23
+git clone https://github.com/TheAlexYao/vamp.git && cd vamp && make install
 export PATH="$HOME/.local/bin:$PATH"
 vamp doctor --json`,
   },

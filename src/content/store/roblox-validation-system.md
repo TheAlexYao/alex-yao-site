@@ -14,7 +14,7 @@ diagram: roblox
 order: 2
 ---
 
-Built from our live runs at [Glass Rocket](https://glassrocketgames.com), where *Flood a School!* passed 173k visits with a 79.2% upvote ratio and grew the community past 7,800 members, followed by *Clean a Building!* on the same loop. This system skips theory and turns live Roblox player sessions into a repeatable testing cycle.
+Built from our live runs at [Glass Rocket](https://glassrocketgames.com), where *Flood a School!* passed 179K+ visits with a 79.2% upvote ratio and grew the community past 8,000 members, followed by *Clean a Building!* on the same loop. This system skips theory and turns live Roblox player sessions into a repeatable testing cycle.
 
 ## Why Roblox beats social clips for game testing
 
