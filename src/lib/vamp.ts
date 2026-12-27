@@ -47,7 +47,7 @@ export const VAMP_COMPARISON = [
     feature: 'Size and license',
     flat: 'Just the image file',
     cleanshot: '70 MB app, paid and closed source',
-    vamp: '520 KB native arm64 CLI, zero Electron, MIT',
+    vamp: '521 KB native arm64 CLI, zero Electron, MIT',
   },
 ];
 

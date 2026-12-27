@@ -28,7 +28,7 @@ import {
 const md = toolMdPath(VAMP);
 const structuredData = {
   '@context': 'https://schema.org',
-  '@type': 'SoftwareApplication',
+  '@type': ['SoftwareApplication', 'SoftwareSourceCode'],
   name: 'Vamp',
   description: VAMP.summary,
   applicationCategory: 'DeveloperApplication',
@@ -67,7 +67,7 @@ const structuredData = {
       </div>
     </header>
 
-    <video class="film" autoplay muted loop playsinline controls preload="metadata" poster="/tools/vamp/og-card.png" aria-label="Vamp launch video" data-film>
+    <video class="film" muted loop playsinline controls preload="metadata" poster="/tools/vamp/cover.png" aria-label="Vamp 24-second launch demo: mark five UI requests in the editor, send 1:1 crops over MCP, and run vamp diff to catch one missed copy edit and one 5 px header shift" data-film>
       <source src="/tools/vamp/vamp-launch-web.mp4" type="video/mp4" />
     </video>
     <p class="intro">{VAMP_INTRO}</p>
@@ -142,7 +142,7 @@ const structuredData = {
     </section>
 
     <div class="updates">
-      <SubscribeBox source="vamp" tag="product:vamp" heading="Get Vamp release updates" copy="One short email when a new version of Vamp is out." buttonLabel="Notify me" />
+      <SubscribeBox source="vamp" tag="newsletter" heading="Get new posts, benchmarks, and releases" copy="Short emails when I publish new posts, benchmarks, Vamp releases, and open-source tools." buttonLabel="Subscribe" />
       <p class="companion mono"><a class="raw" href={md} type="text/markdown">View raw Markdown (.md)</a></p>
     </div>
   </main>
@@ -152,11 +152,16 @@ const structuredData = {
 <script>
   import '../../scripts/prose';
 
-  // Autoplay is off for people who ask for less motion. The controls still work.
+  // Only autoplay when reduced motion is off, and pause if that preference turns on.
   const film = document.querySelector<HTMLVideoElement>('[data-film]');
-  if (film && matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    film.autoplay = false;
-    film.pause();
+  if (film) {
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const syncMotion = () => {
+      if (motion.matches) film.pause();
+      else film.play().catch(() => {});
+    };
+    syncMotion();
+    motion.addEventListener('change', syncMotion);
   }
 </script>
 

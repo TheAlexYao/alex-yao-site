@@ -13,7 +13,7 @@ export interface Tool {
 export const VAMP: Tool = {
   slug: 'vamp',
   name: 'Vamp',
-  summary: '520 KB native Mac screenshot, markup, and visual-diff MCP tool for coding agents. Free and MIT.',
+  summary: '521 KB native Mac screenshot, markup, and visual-diff MCP tool for coding agents. Free and MIT.',
   platform: 'macOS 15+',
   license: 'MIT',
   repo: 'https://github.com/TheAlexYao/vamp',
