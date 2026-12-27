@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { SITE } from '../lib/site';
 import { isExternal, isoDay, loadWriting, pathFor } from '../lib/writing';
 import { productPath, loadStore } from '../lib/store';
+import { TOOLS, toolPath } from '../lib/tools';
 
 // Preferred human pages only. Markdown companions are listed in /llms.txt.
 export const GET: APIRoute = async () => {
@@ -13,6 +14,8 @@ export const GET: APIRoute = async () => {
     { path: '/', lastmod: newest },
     { path: '/about/' },
     { path: '/guides/', lastmod: newestGuide ? isoDay(newestGuide.data.updated ?? newestGuide.data.date) : undefined },
+    { path: '/tools/' },
+    ...TOOLS.map((tool) => ({ path: toolPath(tool) })),
     { path: '/store/' },
     ...entries.map((entry) => ({ path: pathFor(entry), lastmod: isoDay(entry.data.updated ?? entry.data.date) })),
     ...products.map((product) => ({ path: productPath(product) })),
