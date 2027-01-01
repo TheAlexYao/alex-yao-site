@@ -1,0 +1,113 @@
+---
+import Base from '../../layouts/Base.astro';
+import InnerHeader from '../../components/InnerHeader.astro';
+import Icon from '../../components/Icon.astro';
+import SubscribeBox from '../../components/SubscribeBox.astro';
+import Footer from '../../components/Footer.astro';
+import { SITE, STUDIOS, absolute } from '../../lib/site';
+import { WORK_DESCRIPTION, WORK_ITEMS, workUrl } from '../../lib/work';
+
+const SCHEMA_TYPE: Record<string, string> = {
+  'Web Game': 'VideoGame',
+  'iOS App': 'MobileApplication',
+  'Open Source': 'SoftwareApplication',
+  Roblox: 'VideoGame',
+  Spawn: 'VideoGame',
+};
+
+const studios = STUDIOS.filter((studio) => studio.role === 'Founder');
+
+const collection = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: 'Work by Alex Yao',
+  url: `${SITE}/work/`,
+  description: WORK_DESCRIPTION,
+  author: { '@type': 'Person', '@id': `${SITE}/#person`, name: 'Alex Yao', url: `${SITE}/` },
+  hasPart: WORK_ITEMS.map((item) => ({
+    '@type': SCHEMA_TYPE[item.category] ?? 'CreativeWork',
+    name: item.title,
+    url: workUrl(item),
+    description: item.tagline,
+    image: absolute(item.image),
+  })),
+};
+---
+
+<Base
+  title="Work by Alex Yao: Games, iOS Apps, and Open-Source Tools"
+  description={WORK_DESCRIPTION}
+  path="/work/"
+  ogTitle="Work by Alex Yao"
+  markdownPath="/work/index.md"
+  jsonLd={collection}
+>
+  <InnerHeader current="Work" />
+  <main id="main" class="page">
+    <div class="page-intro work-intro">
+      <a class="crumb mono" href="/">← All writing</a>
+      <h1>Work</h1>
+      <p class="dek">{WORK_DESCRIPTION}</p>
+      <div class="post-tools mono"><a class="raw" href="/work/index.md" type="text/markdown">View raw Markdown (.md)</a></div>
+    </div>
+
+    <ol class="rows work-rows" aria-label="Work">
+      {
+        WORK_ITEMS.map((item, i) => (
+          <li class="row">
+            <article class="entry work-entry">
+              <div class="work-frame">
+                <img src={item.image} alt={item.imageAlt} width="960" height="540" loading={i === 0 ? 'eager' : 'lazy'} decoding="async" />
+              </div>
+              <div class="entry-text">
+                <p class="meta mono">
+                  <span>{item.category}</span>
+                  <i class="sep" aria-hidden="true" />
+                  <span>{item.meta}</span>
+                </p>
+                <h2>
+                  <a href={item.href} aria-label={`${item.title}: ${item.cta}`} {...(item.external ? { rel: 'noopener' } : {})}>{item.title}</a>
+                </h2>
+                <p class="dek">{item.summary}</p>
+                <p class="work-actions mono">
+                  <span class="work-cta" aria-hidden="true">
+                    {item.cta}
+                    {item.external ? <Icon name="arrow-out" size={13} /> : <span>→</span>}
+                  </span>
+                  {item.secondaryHref && item.secondaryLabel && (
+                    <a href={item.secondaryHref} rel="noopener" aria-label={`${item.secondaryLabel}: ${item.title}`}>
+                      {item.secondaryLabel}
+                      <Icon name="arrow-out" size={13} />
+                    </a>
+                  )}
+                </p>
+              </div>
+            </article>
+          </li>
+        ))
+      }
+    </ol>
+
+    <section class="work-studios" aria-labelledby="studios-title">
+      <h2 class="mono" id="studios-title">Studios</h2>
+      <dl class="studios">
+        {
+          studios.map((studio) => (
+            <div>
+              <dt>
+                <a href={studio.url} rel="noopener">{studio.name}</a>
+                <span class="mono">{studio.role}</span>
+              </dt>
+              <dd>{studio.note}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </section>
+
+    <div class="store-end">
+      <SubscribeBox source="work" tag="newsletter" />
+    </div>
+  </main>
+  <Footer />
+</Base>

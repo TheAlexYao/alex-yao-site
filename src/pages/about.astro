@@ -2,9 +2,11 @@
 import Base from '../layouts/Base.astro';
 import InnerHeader from '../components/InnerHeader.astro';
 import Footer from '../components/Footer.astro';
-import { BIO_SHORT, EMAIL, NOW_SHIPPING, SITE, SOCIAL, STUDIOS } from '../lib/site';
+import { BIO_SHORT, EMAIL, SITE, SOCIAL, STUDIOS } from '../lib/site';
+import { WORK_ITEMS } from '../lib/work';
 
-const description = 'Alex Yao builds AI-native games and production multi-agent systems. Founder of Aineko Games and Glass Rocket, Lead Instructor at Agent-J+.';
+const description =
+  'Alex Yao builds AI-native games, MomoRoll on iOS, and Vamp for coding agents. Founder of Aineko Games and Glass Rocket, Lead Instructor at Agent-J+.';
 
 const about = {
   '@context': 'https://schema.org',
@@ -34,7 +36,7 @@ const links = [
 ];
 ---
 
-<Base title="About Alex Yao: AI Games and Agent Systems" description={description} path="/about/" ogType="profile" markdownPath="/about.md" jsonLd={about}>
+<Base title="About Alex Yao: AI Games, MomoRoll, and Agent Tools" description={description} path="/about/" ogType="profile" markdownPath="/about.md" jsonLd={about}>
   <InnerHeader current="About" />
   <main id="main" class="page">
     <article class="post about">
@@ -42,7 +44,7 @@ const links = [
         <a class="crumb mono" href="/">← All writing</a>
         <h1>About</h1>
         <p class="post-dek">
-          I build AI-native games and production multi-agent systems, where agents write real code under human direction.
+          I build games, MomoRoll on iOS, and Vamp for coding agents. Real production code, written by AI agents under human direction.
         </p>
         <div class="post-tools mono"><a class="raw" href="/about.md" type="text/markdown">View raw Markdown (.md)</a></div>
       </header>
@@ -75,11 +77,18 @@ const links = [
           }
         </dl>
 
-        <h2>Now shipping</h2>
+        <h2>Selected work</h2>
         <ul>
-          {NOW_SHIPPING.map((game) => <li><a href={game.url}>{game.name}</a> ({game.note})</li>)}
+          {
+            WORK_ITEMS.map((item) => (
+              <li>
+                <a href={item.href} {...(item.external ? { rel: 'noopener' } : {})}>{item.title}</a> ({item.category}, {item.meta}): {item.tagline}
+              </li>
+            ))
+          }
         </ul>
-        <p class="note">Glass Rocket counts checked December 24, 2026: Flood a School! has 179K+ visits and the Roblox community has 8,000+ members.</p>
+        <p>Pictures and full details are on the <a href="/work/">Work page</a>.</p>
+        <p class="note">Glass Rocket counts checked December 31, 2026: Flood a School! has 189K+ visits and the Roblox community has 8,400+ members.</p>
 
         <h2>Background</h2>
         <ul>

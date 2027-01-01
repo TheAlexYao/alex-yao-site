@@ -13,6 +13,7 @@ export const GET: APIRoute = async () => {
   const pages: { path: string; lastmod?: string }[] = [
     { path: '/', lastmod: newest },
     { path: '/about/' },
+    { path: '/work/' },
     { path: '/guides/', lastmod: newestGuide ? isoDay(newestGuide.data.updated ?? newestGuide.data.date) : undefined },
     { path: '/tools/' },
     ...TOOLS.map((tool) => ({ path: toolPath(tool) })),

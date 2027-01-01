@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import Masthead from '../components/Masthead.astro';
-import NowShipping from '../components/NowShipping.astro';
+import WorkShowcase from '../components/WorkShowcase.astro';
 import Feed from '../components/Feed.astro';
 import Footer from '../components/Footer.astro';
 import SubscribeBox from '../components/SubscribeBox.astro';
@@ -39,7 +39,7 @@ const website = {
 ---
 
 <Base
-  title="Alex Yao: AI games and visual verification for coding agents"
+  title="Alex Yao: AI Games, MomoRoll iOS App, and Coding Tools"
   description={BIO_SHORT}
   path="/"
   ogTitle="Alex Yao"
@@ -48,7 +48,7 @@ const website = {
 >
   <Masthead />
   <main id="main" class="page">
-    <NowShipping />
+    <WorkShowcase />
     <div id="guides">
       <Feed entries={entries} label="All writing" />
     </div>

@@ -1,0 +1,49 @@
+---
+// Homepage Work section: two large featured cards, then three smaller ones.
+// Kept short so the writing feed stays close to the top of the page.
+// Each title link stretches over its whole card, so picture and text are one
+// click target with a single tab stop.
+import Icon from './Icon.astro';
+import { FEATURED_WORK, MORE_WORK } from '../lib/work';
+
+const groups = [
+  { items: FEATURED_WORK, large: true },
+  { items: MORE_WORK, large: false },
+];
+---
+
+<section class="work" aria-labelledby="work-title">
+  <div class="work-head mono">
+    <h2 id="work-title">Work</h2>
+    <a href="/work/">All work <span aria-hidden="true">→</span></a>
+  </div>
+  {
+    groups.map(({ items, large }) => (
+      <ul class:list={['work-grid', large ? 'is-featured' : 'is-more']}>
+        {items.map((item) => (
+          <li>
+            <article class="work-card">
+              <div class="work-frame">
+                <img src={item.image} alt={item.imageAlt} width="960" height="540" loading="eager" decoding="async" />
+              </div>
+              <div class="work-text">
+                <p class="meta mono">
+                  <span>{item.category}</span>
+                  <i class="sep" aria-hidden="true" />
+                  <span>{item.meta}</span>
+                </p>
+                <h3>
+                  <a href={item.href} {...(item.external ? { rel: 'noopener' } : {})}>
+                    {item.title}
+                    {item.external && <Icon name="arrow-out" size={large ? 15 : 14} class="ext-icon" />}
+                  </a>
+                </h3>
+                <p class="work-tagline">{item.tagline}</p>
+              </div>
+            </article>
+          </li>
+        ))}
+      </ul>
+    ))
+  }
+</section>

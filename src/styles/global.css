@@ -362,54 +362,266 @@ button {
   opacity: 0.85;
 }
 
-/* ------------------------------------------------------------ now shipping */
+/* -------------------------------------------------------------------- work */
 
-.shipping {
+.work {
+  padding: 22px 0 30px;
+  border-bottom: 1px solid var(--line);
+}
+
+.work-head {
   display: flex;
   align-items: center;
-  gap: 8px 22px;
-  flex-wrap: wrap;
-  padding: 13px 0;
-  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
   font-size: 11px;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.07em;
 }
 
-.shipping-label {
-  color: var(--muted);
+.work-head h2,
+.work-studios h2 {
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: inherit;
+  letter-spacing: 0.07em;
 }
 
-.shipping ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 22px;
-  list-style: none;
-}
-
-.shipping a {
+.work-head a {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
+  min-height: 28px;
+  margin: -6px 0;
+  padding: 4px 0;
+  color: var(--muted);
   text-decoration: none;
-  color: var(--ink);
+  transition: color 0.15s;
 }
 
-.shipping a:hover .shipping-name {
+.work-head a:hover {
   color: var(--accent);
 }
 
-.status {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+.work-grid {
+  display: grid;
+  gap: 24px;
+  list-style: none;
 }
 
-.shipping-note {
+.work-grid.is-featured {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.work-grid.is-more {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.work-card {
+  position: relative;
+}
+
+/* The hairline frame keeps cream art on cream paper, and dark art on ink, from bleeding into the page. */
+.work-frame {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  transition: transform 0.25s ease, border-color 0.2s;
+}
+
+.work-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.work-card:hover .work-frame,
+.work-entry:hover .work-frame {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+
+.work-text {
+  margin-top: 13px;
+}
+
+.work-card h3 {
+  margin: 6px 0 4px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.work-card h3 a {
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.work-card h3 a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+}
+
+.work-card:hover h3 a {
+  color: var(--accent);
+}
+
+/* The link covers the whole card, so the focus ring does too. */
+.work-card h3 a:focus-visible,
+.work-entry h2 a:focus-visible {
+  outline: 0;
+}
+
+.work-card h3 a:focus-visible::after,
+.work-entry h2 a:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 6px;
+  border-radius: 6px;
+}
+
+.work-tagline {
   color: var(--muted);
-  text-transform: none;
-  letter-spacing: 0.02em;
+  font-size: 14.5px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.is-more h3 {
+  font-size: 17px;
+  letter-spacing: -0.02em;
+}
+
+.is-more .work-tagline {
+  font-size: 13.5px;
+}
+
+/* /work/ gallery: picture on the left, details on the right. */
+
+.work-intro .post-tools {
+  margin-top: 18px;
+}
+
+.work-rows {
+  margin-top: 18px;
+}
+
+.entry.work-entry {
+  grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
+  gap: 34px;
+  padding: 34px 0;
+}
+
+.work-entry .dek {
+  text-wrap: pretty;
+}
+
+.work-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin-top: 16px;
+  font-size: 11px;
+  letter-spacing: 0.07em;
+}
+
+.work-cta,
+.work-actions a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+}
+
+.work-cta {
+  color: var(--accent);
+}
+
+/* Sits above the stretched title link so it stays its own click target. */
+.work-actions a {
+  position: relative;
+  z-index: 1;
+  padding: 4px 2px;
+  color: var(--muted);
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.work-actions a:hover {
+  color: var(--accent);
+}
+
+.work-studios {
+  margin-top: 44px;
+}
+
+.work-studios h2 {
+  margin-bottom: 12px;
+}
+
+.work-studios dt a {
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.work-studios dt a:hover {
+  color: var(--accent);
+}
+
+@media (max-width: 719.98px) {
+  .entry.work-entry {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 26px 0;
+  }
+}
+
+@media (max-width: 639.98px) {
+  .work-grid.is-featured {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
+
+  /* Small cards become a tight list: thumbnail left, text right. */
+  .work-grid.is-more {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin-top: 22px;
+    padding-top: 0;
+  }
+
+  .is-more li + li {
+    border-top: 1px solid var(--line);
+  }
+
+  .is-more .work-card {
+    display: grid;
+    grid-template-columns: 124px minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+    padding: 14px 0;
+  }
+
+  .is-more li:last-child .work-card {
+    padding-bottom: 0;
+  }
+
+  .is-more .work-text {
+    margin-top: 0;
+  }
+
+  .is-more h3 {
+    margin: 4px 0 2px;
+  }
 }
 
 /* -------------------------------------------------------------------- feed */

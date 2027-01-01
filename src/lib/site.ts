@@ -9,11 +9,11 @@ export const X_HANDLE = '@TheAlexYao';
 export const DEFAULT_OG = '/og-image.png';
 
 export const BIO_SHORT =
-  'Founder of Aineko Games and Glass Rocket. Lead Instructor at Agent-J+. Building AI-native games, multi-agent studios, and Vamp visual checks for coding agents.';
+  'Founder of Aineko Games and Glass Rocket. Lead Instructor at Agent-J+. Building games, MomoRoll on iOS, and Vamp visual checks for coding agents.';
 
 export const NAV = [
   { label: 'Writing', href: '/' },
-  { label: 'Games', href: 'https://aineko.cat' },
+  { label: 'Work', href: '/work/' },
   { label: 'Guides', href: '/guides/' },
   { label: 'Tools', href: '/tools/' },
   { label: 'Store', href: '/store/' },
@@ -52,25 +52,6 @@ export const STUDIOS = [
     url: 'https://ainekolabs.com',
     role: 'Founder',
     note: 'Multi-agent systems and studio infrastructure behind the studios.',
-  },
-] as const;
-
-// Counts checked 2026-12-24 (public-profiles.md). Update with the date when they change.
-export const NOW_SHIPPING = [
-  {
-    name: 'Vamp',
-    url: `${SITE}/tools/vamp/`,
-    note: 'Open source',
-  },
-  {
-    name: 'Flood a School!',
-    url: 'https://www.roblox.com/games/138491724963236/Flood-a-School',
-    note: '179K+ visits',
-  },
-  {
-    name: 'Ricochet Arena',
-    url: 'https://www.spawn.co/@ainekogames/ricochet-arena',
-    note: 'Spawn',
   },
 ] as const;
 

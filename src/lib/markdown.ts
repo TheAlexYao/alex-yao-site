@@ -1,8 +1,9 @@
 // Plain-text versions of the site for AI assistants and CLI readers (linked from /llms.txt).
-import { BIO_SHORT, EMAIL, NOW_SHIPPING, SITE, SOCIAL, STUDIOS } from './site';
+import { BIO_SHORT, EMAIL, SITE, SOCIAL, STUDIOS } from './site';
 import { KIND_LABEL, formatLongDate, isExternal, isoDay, mdPathFor, readingTime, tagLabel, urlFor, type Entry } from './writing';
 import { productMdPath, productStatusLabel, productUrl, type Product } from './store';
 import { TOOLS, TOOLS_DESCRIPTION, VAMP, toolMdPath, toolUrl, type Tool } from './tools';
+import { WORK_DESCRIPTION, WORK_ITEMS, workUrl, type WorkItem } from './work';
 import {
   VAMP_BENCHMARKS,
   VAMP_COMPARISON,
@@ -177,23 +178,52 @@ export function vampMarkdown(): string {
   return `${lines.join('\n')}\n`;
 }
 
+const workLine = (item: WorkItem, text: string) => `- [${item.title}](${workUrl(item)}): ${text}`;
+
+/** The Markdown companion served at /work/index.md. */
+export function workMarkdown(): string {
+  const lines = [
+    '# Work by Alex Yao',
+    '',
+    `> ${WORK_DESCRIPTION}`,
+    '',
+    `- Web page: ${SITE}/work/`,
+    '',
+    '## Selected work',
+    '',
+    ...WORK_ITEMS.flatMap((item) => [
+      workLine(item, item.summary),
+      `  - Type: ${item.category} (${item.meta})`,
+      `  - ${item.cta}: ${workUrl(item)}`,
+      ...(item.secondaryHref && item.secondaryLabel ? [`  - ${item.secondaryLabel}: ${item.secondaryHref}`] : []),
+    ]),
+    '',
+    '## Studios',
+    '',
+    ...STUDIOS.filter((studio) => studio.role === 'Founder').map((studio) => `- [${studio.name}](${studio.url}): ${studio.note}`),
+  ];
+  return `${lines.join('\n')}\n`;
+}
+
 export function aboutMarkdown(): string {
   const lines = [
     '# About Alex Yao',
     '',
     `> ${BIO_SHORT}`,
     '',
-    'Alex Yao builds AI-native games and production multi-agent systems, where agents write real code under human direction. He studied Cognitive Science at UC Berkeley and has been building companies and products since 2015 across education, health, music AI, and games. He streams builds live in public.',
+    'Alex Yao builds games, MomoRoll on iOS, and Vamp for coding agents, with real production code written by AI agents under human direction. He studied Cognitive Science at UC Berkeley and has been building companies and products since 2015 across education, health, music AI, and games. He streams builds live in public.',
     '',
     '## Studios and teaching',
     '',
     ...STUDIOS.map((studio) => `- [${studio.name}](${studio.url}) (${studio.role}): ${studio.note}`),
     '',
-    '## Now shipping',
+    '## Selected work',
     '',
-    ...NOW_SHIPPING.map((game) => `- [${game.name}](${game.url}): ${game.note}`),
+    ...WORK_ITEMS.map((item) => workLine(item, `${item.category}, ${item.meta}. ${item.tagline}`)),
     '',
-    'Glass Rocket counts checked December 24, 2026: Flood a School! has 179K+ visits and the Roblox community has 8,000+ members.',
+    `Pictures and full details: [Work](${SITE}/work/).`,
+    '',
+    'Glass Rocket counts checked December 31, 2026: Flood a School! has 189K+ visits and the Roblox community has 8,400+ members.',
     '',
     '## How the work gets made',
     '',
@@ -245,9 +275,9 @@ export function llmsTxt(entries: Entry[], products: Product[] = []): string {
     '',
     ...STUDIOS.map((studio) => `- [${studio.name}](${studio.url}): ${studio.role}. ${studio.note}`),
     '',
-    '## Now shipping',
+    '## Work',
     '',
-    ...NOW_SHIPPING.map((game) => `- [${game.name}](${game.url}): ${game.note}`),
+    ...WORK_ITEMS.map((item) => workLine(item, `${item.category}, ${item.meta}. ${item.summary}`)),
     ...(posts.length ? ['', '## Writing', '', ...posts.map(line)] : []),
     ...(guides.length ? ['', '## Guides', '', ...guides.map(line)] : []),
     '',
@@ -261,6 +291,8 @@ export function llmsTxt(entries: Entry[], products: Product[] = []): string {
     `- [About](${SITE}/about/)`,
     `- [About (Markdown)](${SITE}/about.md)`,
     `- [All writing](${SITE}/)`,
+    `- [Work](${SITE}/work/)`,
+    `- [Work (Markdown)](${SITE}/work/index.md)`,
     `- [Guides](${SITE}/guides/)`,
     `- [Tools](${SITE}/tools/)`,
     `- [Tools (Markdown)](${SITE}/tools/index.md)`,
